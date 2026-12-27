@@ -1,0 +1,39 @@
+{
+  "name": "@tarlane/npm-registry",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "effect-tsgo vp check --fix",
+    "format": "vp fmt",
+    "lint": "effect-tsgo vp lint --fix",
+    "openapi:export": "tsx scripts/export-openapi.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@tarlane/credentials": "workspace:*",
+    "@tarlane/crypto": "workspace:*",
+    "@tarlane/db": "workspace:*",
+    "@tarlane/logger": "workspace:*",
+    "@tarlane/net": "workspace:*",
+    "@tarlane/npm": "workspace:*",
+    "@tarlane/storage": "workspace:*",
+    "@tarlane/trusted-publishing": "workspace:*",
+    "@tarlane/workers": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@tarlane/ts-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsx": "4.23.16",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
