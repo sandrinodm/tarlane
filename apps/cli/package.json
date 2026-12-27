@@ -1,0 +1,49 @@
+{
+  "name": "@tarlane/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operator CLI for deploying, inspecting, configuring, upgrading, backing up, and rolling back Tarlane on Cloudflare.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sandrinodm/tarlane.git",
+    "directory": "apps/cli"
+  },
+  "bin": {
+    "tarlane": "./src/bin.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "effect-tsgo vp check --fix",
+    "format": "vp fmt",
+    "lint": "effect-tsgo vp lint --fix",
+    "test": "vp test run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@effect/platform-node": "catalog:",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@tarlane/db": "workspace:*",
+    "@tarlane/ts-config": "workspace:*",
+    "@tarlane/workers": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": "^24.11.0 || >=26.0.0"
+  }
+}

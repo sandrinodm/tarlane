@@ -76,7 +76,7 @@ pnpm --filter @tarlane/db test run
 pnpm -w run verify
 ```
 
-[Alchemy](../../infra/alchemy.run.ts) applies pending files on local startup and on
+[Alchemy](../../apps/cli/src/stack/stack.ts) applies pending files on local startup and on
 deployment.
 
 ## Test with a database
