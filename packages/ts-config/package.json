@@ -1,0 +1,22 @@
+{
+  "name": "@tarlane/ts-config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./base": "./tsconfig.base.json",
+    "./worker": "./tsconfig.worker.json",
+    "./vitest": "./tsconfig.vitest.json",
+    "./node": "./tsconfig.node.json",
+    "./browser": "./tsconfig.browser.json"
+  },
+  "scripts": {
+    "check": "effect-tsgo vp check --fix",
+    "format": "vp fmt",
+    "lint": "effect-tsgo vp lint --fix",
+    "typecheck": "tsc --showConfig -p ./tsconfig.base.json > /dev/null && tsc --showConfig -p ./tsconfig.worker.json > /dev/null && tsc --showConfig -p ./tsconfig.vitest.json > /dev/null && tsc --showConfig -p ./tsconfig.node.json > /dev/null && tsc --showConfig -p ./tsconfig.browser.json > /dev/null"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@tarlane/ts-config/node",
+  "include": ["src/**/*.ts", "vitest.config.ts"]
+}

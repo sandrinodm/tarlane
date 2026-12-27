@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // Add Cloudflare Worker globals without pulling in Node globals.
+    "types": ["@cloudflare/workers-types"]
+  }
+}

@@ -1,0 +1,61 @@
+// Shared TypeScript 7 checks. Platform presets opt into only the globals they need.
+// Vite and workerd run the workspace sources directly. The compiler only checks them.
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "types": [],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "skipLibCheck": true,
+    "incremental": true,
+    "tsBuildInfoFile": "${configDir}/node_modules/.cache/typescript/tsconfig.tsbuildinfo",
+
+    // Effect language service diagnostics. They only run with the patched compiler
+    // (`effect-tsgo patch`, applied by the root `prepare` script); stock tsc ignores the entry.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        // The dashboard uses Effect UI, which is marked experimental as of 4.2.1.
+        "allowedExperimentalApis": ["effect/ui"],
+        "diagnosticSeverity": {
+          // The effect/http modules are unstable by design and used on every route.
+          "unstableApiUsage": "off",
+
+          // Migrated code is clean for these, so a new finding fails `tsc`.
+          "catchConditionalRefailToCatchIf": "error",
+          "globalErrorInEffectFailure": "error",
+          "lazyEffect": "error",
+          "missingConcurrencyOption": "error",
+          "multipleEffectProvide": "error",
+          "unnecessaryEffectGen": "error",
+
+          // Left off on purpose; counts are from `tsc` with the rule on, deduplicated across projects.
+          // `schemaClassMissingBrand` (40): the tagged-error classes of the shared packages (`db`, `net`, `npm`,
+          // `oci`, `storage`, `trusted-publishing`, `workers`) cross package boundaries. The apps compile those sources, so a
+          // brand would make their public types nominal. Turn it on together with that change.
+          "schemaClassMissingBrand": "off",
+          // `schemaNumber` (7): `Schema.Number` accepts NaN and the infinities, `Schema.Finite` does not, so the fix
+          // changes which stored or wire values decode.
+          "schemaNumber": "off"
+        }
+      }
+    ]
+  }
+}
