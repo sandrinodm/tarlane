@@ -26,6 +26,7 @@ An oversized body fails with `BodyTooLarge`, a broken stream with `BodyUnreadabl
 | [body](src/body.ts)                                  | Read a request body up to a byte limit                                           |
 | [config](src/config.ts)                              | Parse Worker variables with safe fallbacks                                       |
 | [maintenance](src/maintenance.ts)                    | Run scheduled steps so that one failure doesn't stop the next                    |
+| [`@tarlane/workers/defaults`](src/defaults.ts)       | Share Worker limits, session lifetimes and the compatibility date                |
 | [`@tarlane/workers/http-server`](src/http-server.ts) | Pass responses to Effect HTTP without buffering, and handle HEAD                 |
 | [`@tarlane/workers/test`](src/test/clock.ts)         | Fix the clock with `layerFixedClock`. Use `TestClock` when time needs to advance |
 
