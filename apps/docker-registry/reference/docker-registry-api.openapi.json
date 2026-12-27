@@ -1,0 +1,1377 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Tarlane Docker Registry API",
+    "description": "Docker Distribution and OCI endpoints of a Tarlane registry.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "https://docker.tarlane.example.com"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "DockerBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Docker bearer token"
+      }
+    },
+    "schemas": {
+      "DockerErrorResponse": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "code",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "detail": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "DockerRepositoryName": {
+        "name": "name",
+        "in": "path",
+        "required": true,
+        "description": "Docker repository path, such as `team/api`.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "DockerDigest": {
+        "name": "digest",
+        "in": "path",
+        "required": true,
+        "description": "Content digest in `sha256:<hex>` or `sha512:<hex>` form.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "DockerManifestReference": {
+        "name": "reference",
+        "in": "path",
+        "required": true,
+        "description": "Manifest tag or digest.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "DockerUploadUuid": {
+        "name": "uuid",
+        "in": "path",
+        "required": true,
+        "description": "Blob upload session UUID.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v2/token": {
+      "get": {
+        "operationId": "exchangeDockerBearerToken",
+        "description": "Exchange Docker Basic credentials for a short-lived bearer token. Without credentials the token grants no scopes.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Requested scope, such as `repository:team/api:pull,push`; at most 32.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "description": "Service name from the challenge.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Docker bearer token response."
+          },
+          "400": {
+            "description": "Too many scopes were requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid Basic credentials are required."
+          }
+        }
+      },
+      "post": {
+        "operationId": "exchangeDockerBearerTokenPost",
+        "description": "Exchange Docker Basic credentials, or an OAuth2 password grant form, for a short-lived bearer token.",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "Requested scope, such as `repository:team/api:pull,push`; at most 32.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "description": "Service name from the challenge.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "OAuth2 password grant; `scope` may be space-separated or repeated.",
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type",
+                  "username",
+                  "password"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "password"
+                    ]
+                  },
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Docker bearer token response."
+          },
+          "400": {
+            "description": "The OAuth2 form uses an unsupported grant, is missing credentials or cannot be read, or too many scopes were requested."
+          },
+          "401": {
+            "description": "Valid Basic credentials are required."
+          },
+          "413": {
+            "description": "The OAuth2 form body exceeds the maximum size."
+          }
+        }
+      }
+    },
+    "/v2/": {
+      "get": {
+        "operationId": "getV2",
+        "description": "Docker Distribution API version check.",
+        "responses": {
+          "200": {
+            "description": "The Docker registry API is reachable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required; `WWW-Authenticate` names the token endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headV2",
+        "description": "Docker Distribution API version check without a body.",
+        "responses": {
+          "200": {
+            "description": "The Docker registry API is reachable."
+          },
+          "401": {
+            "description": "Authentication is required; `WWW-Authenticate` names the token endpoint."
+          }
+        }
+      }
+    },
+    "/v2/_catalog": {
+      "get": {
+        "operationId": "listDockerCatalog",
+        "summary": "List Docker repositories.",
+        "tags": [
+          "Docker Catalog"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Repository catalog response; a `Link` header continues the list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pagination input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Catalog access requires authentication.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only administrator-owned credentials with the catalog grant may list it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "description": "Most entries to return, at most 1000; `0` returns an empty page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": false,
+            "description": "Repository name after which to continue the list.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "head": {
+        "operationId": "headDockerCatalog",
+        "summary": "Check access to the Docker repository list.",
+        "tags": [
+          "Docker Catalog"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The catalog may be listed."
+          },
+          "401": {
+            "description": "Catalog access requires authentication."
+          },
+          "403": {
+            "description": "Only administrator-owned credentials with the catalog grant may list it."
+          }
+        }
+      }
+    },
+    "/v2/{name}/blobs/{digest}": {
+      "get": {
+        "operationId": "getDockerBlob",
+        "summary": "Download a Docker blob, or a byte range of it.",
+        "tags": [
+          "Docker Blobs"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blob bytes.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Requested byte range of the blob; `Content-Range` states the range.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The requested digest matches the cached representation."
+          },
+          "404": {
+            "description": "Blob not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The requested range cannot be satisfied; `Content-Range` states the blob size."
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Revalidate the quoted digest ETag.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Byte range, such as `bytes=0-1023`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Range",
+            "in": "header",
+            "required": false,
+            "description": "Return the full blob unless this strong ETag matches.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "head": {
+        "operationId": "headDockerBlob",
+        "summary": "Check Docker blob availability.",
+        "tags": [
+          "Docker Blobs"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Blob exists."
+          },
+          "304": {
+            "description": "The requested digest matches the cached representation."
+          },
+          "404": {
+            "description": "Blob not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Revalidate the quoted digest ETag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "deleteDockerBlob",
+        "summary": "Unlink a blob from a repository when deletes are enabled.",
+        "tags": [
+          "Docker Blobs"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Blob unlinked from the repository."
+          },
+          "404": {
+            "description": "Blob not found in the repository.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Delete support is disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        },
+        {
+          "$ref": "#/components/parameters/DockerDigest"
+        }
+      ]
+    },
+    "/v2/{name}/blobs/uploads/": {
+      "post": {
+        "operationId": "startDockerBlobUpload",
+        "summary": "Start a resumable upload, upload a whole blob in one request, or mount a blob from another repository.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Blob uploaded in a single request or mounted from another repository."
+          },
+          "202": {
+            "description": "Upload session created. `OCI-Chunk-Min-Length` advertises the minimum size of each chunk except the last."
+          },
+          "400": {
+            "description": "Digest or digest algorithm is invalid, or the uploaded bytes do not match.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Push access is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload exceeds the configured maximum size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The credential already has the maximum number of active upload sessions. Finish or cancel one before starting another.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Writing the blob object hit its six-hour writer deadline twice (or storage cleanup retired the object first); nothing was stored. Retry after `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "query",
+            "required": false,
+            "description": "Blob digest for a single-request upload of the request body.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "digest-algorithm",
+            "in": "query",
+            "required": false,
+            "description": "Digest algorithm for the upload: `sha256` or `sha512`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mount",
+            "in": "query",
+            "required": false,
+            "description": "Digest of a blob to mount from another repository.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Source repository for a cross-repository mount.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "The whole blob, when `digest` is given.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        }
+      ]
+    },
+    "/v2/{name}/blobs/uploads/{uuid}": {
+      "get": {
+        "operationId": "getDockerBlobUploadStatus",
+        "summary": "Get the received byte range of an upload.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Upload in progress; the Range header reports received bytes."
+          },
+          "404": {
+            "description": "Upload session not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headDockerBlobUploadStatus",
+        "summary": "Check the received byte range of an upload.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Upload in progress; the Range header reports received bytes."
+          },
+          "404": {
+            "description": "Upload session not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchDockerBlobUpload",
+        "summary": "Append bytes to a Docker blob upload.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Upload chunk accepted; `Range` reports the bytes received so far."
+          },
+          "400": {
+            "description": "The body length does not match `Content-Range`, or the session holds too many chunks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Upload session not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload exceeds the configured maximum size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The chunk does not continue at the current offset (out of order, or another request won). `Range` and `Location` tell the client where to resume.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Content-Length",
+            "in": "header",
+            "required": false,
+            "description": "Length of the chunk in bytes.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Content-Range",
+            "in": "header",
+            "required": false,
+            "description": "Byte range of the chunk, `<start>-<end>`; `<start>` must be the current offset.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Chunk bytes.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "commitDockerBlobUpload",
+        "summary": "Commit a Docker blob upload by digest, optionally with a final chunk in the body.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Blob committed; `Docker-Content-Digest` and `Location` name the blob. Replaying a committed `PUT` answers the same while the repository still links the blob."
+          },
+          "400": {
+            "description": "Digest is missing or invalid, or the uploaded bytes do not match it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Upload session not found, or a replayed committed `PUT` whose blob the repository no longer links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload exceeds the configured maximum size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The final chunk does not continue at the current offset, or a retry after `503` carries another digest or a nonempty body of another length; the session is unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Writing the blob object hit its six-hour writer deadline twice (or storage cleanup retired the object first); nothing was published. The session keeps its chunks frozen with this digest: retry the same `PUT` (no body, or the same final chunk) after `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "digest",
+            "in": "query",
+            "required": true,
+            "description": "Digest of the complete blob, `sha256:<hex>` or `sha512:<hex>`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Content-Length",
+            "in": "header",
+            "required": false,
+            "description": "Length of the final chunk in bytes; `0` when there is none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Content-Range",
+            "in": "header",
+            "required": false,
+            "description": "Byte range of the final chunk, `<start>-<end>`.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "Final chunk bytes, if any.",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelDockerBlobUpload",
+        "summary": "Cancel a Docker blob upload.",
+        "tags": [
+          "Docker Uploads"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Upload cancelled."
+          },
+          "404": {
+            "description": "Upload session not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        },
+        {
+          "$ref": "#/components/parameters/DockerUploadUuid"
+        }
+      ]
+    },
+    "/v2/{name}/manifests/{reference}": {
+      "get": {
+        "operationId": "getDockerManifest",
+        "summary": "Fetch a Docker or OCI manifest.",
+        "tags": [
+          "Docker Manifests"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Manifest body, byte for byte as pushed.",
+            "content": {
+              "application/vnd.docker.distribution.manifest.v2+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.docker.distribution.manifest.list.v2+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.oci.image.manifest.v1+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.oci.image.index.v1+json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "application/vnd.oci.artifact.manifest.v1+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The requested digest matches the cached representation."
+          },
+          "404": {
+            "description": "Manifest not found, or the tag does not match the `Accept` header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Revalidate the quoted digest ETag.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "description": "Acceptable manifest media types; the most specific matching range decides.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "head": {
+        "operationId": "headDockerManifest",
+        "summary": "Check Docker or OCI manifest availability.",
+        "tags": [
+          "Docker Manifests"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Manifest exists."
+          },
+          "304": {
+            "description": "The requested digest matches the cached representation."
+          },
+          "404": {
+            "description": "Manifest not found, or the tag does not match `Accept`."
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Revalidate the quoted digest ETag.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "required": false,
+            "description": "Acceptable manifest media types when reading a tag.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "putDockerManifest",
+        "summary": "Store or retag a Docker or OCI manifest.",
+        "tags": [
+          "Docker Manifests"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Manifest accepted; tags pushed with `tag` parameters are listed in OCI-Tag headers."
+          },
+          "400": {
+            "description": "Manifest or tag is invalid, or the manifest references missing blobs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The manifest exceeds the configured maximum size.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "414": {
+            "description": "Too many tags were pushed in one request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Writing the manifest object hit its ten-minute writer deadline (or storage cleanup retired the object first); nothing was stored. Retry after `Retry-After` seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Content-Type",
+            "in": "header",
+            "required": false,
+            "description": "Manifest media type, such as `application/vnd.oci.image.manifest.v1+json`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Tags to point at the manifest when pushing by digest.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The manifest document, stored byte for byte.",
+          "content": {
+            "application/vnd.docker.distribution.manifest.v2+json": {
+              "schema": {
+                "type": "object"
+              }
+            },
+            "application/vnd.docker.distribution.manifest.list.v2+json": {
+              "schema": {
+                "type": "object"
+              }
+            },
+            "application/vnd.oci.image.manifest.v1+json": {
+              "schema": {
+                "type": "object"
+              }
+            },
+            "application/vnd.oci.image.index.v1+json": {
+              "schema": {
+                "type": "object"
+              }
+            },
+            "application/vnd.oci.artifact.manifest.v1+json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDockerManifest",
+        "summary": "Delete a Docker manifest or tag when enabled.",
+        "tags": [
+          "Docker Manifests"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Manifest or tag deleted."
+          },
+          "404": {
+            "description": "Manifest or tag not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Delete support is disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A live index in the repository names this manifest; `detail` lists such indexes. Delete the index first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        },
+        {
+          "$ref": "#/components/parameters/DockerManifestReference"
+        }
+      ]
+    },
+    "/v2/{name}/referrers/{digest}": {
+      "get": {
+        "operationId": "listDockerReferrers",
+        "summary": "List OCI referrers for a subject digest.",
+        "tags": [
+          "Docker Referrers"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OCI image index containing referrers; filtered responses set OCI-Filters-Applied.",
+            "content": {
+              "application/vnd.oci.image.index.v1+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The digest or pagination input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "artifactType",
+            "in": "query",
+            "required": false,
+            "description": "Only return referrers with this artifact type.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "description": "Most entries to return, at most 1000; `0` returns an empty page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": false,
+            "description": "Opaque cursor from the `Link` header of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        },
+        {
+          "$ref": "#/components/parameters/DockerDigest"
+        }
+      ]
+    },
+    "/v2/{name}/tags/list": {
+      "get": {
+        "operationId": "listDockerTags",
+        "summary": "List tags for a Docker repository in case-insensitive lexical order.",
+        "tags": [
+          "Docker Tags"
+        ],
+        "security": [
+          {
+            "DockerBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Repository tag list; a `Link` header continues the list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pagination input is invalid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Repository not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DockerErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "description": "Most entries to return, at most 1000; `0` returns an empty page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": false,
+            "description": "Tag after which to continue the list.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/DockerRepositoryName"
+        }
+      ]
+    }
+  }
+}
