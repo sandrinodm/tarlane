@@ -37,11 +37,7 @@ The logger masks sensitive fields, including OAuth state and D1 parameters,
 and scrubs recognizable registry credentials from text. It cannot recognize
 arbitrary secrets embedded in prose.
 
-## Tests and scripts
+## Tests
 
 `testLogger(service)` from [`@tarlane/logger/testing`](src/testing.ts) captures redacted records
 in memory. Provide its `layer` and assert on `records`.
-
-Node scripts use `scriptLoggerFor(service)` from [`@tarlane/logger/node`](src/node.ts) for
-synchronous callbacks. YieldKit reads the process logging settings once per
-runtime. Keep this entry point out of Worker bundles.
