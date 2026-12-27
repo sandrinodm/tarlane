@@ -1,0 +1,25 @@
+{
+  "name": "@tarlane-example/hello-registry",
+  "version": "0.1.0",
+  "description": "Scoped example package for testing publishes to the Tarlane npm registry.",
+  "keywords": [
+    "example",
+    "registry",
+    "scoped",
+    "tarlane"
+  ],
+  "license": "MIT",
+  "author": "Tarlane",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

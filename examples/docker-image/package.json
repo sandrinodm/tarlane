@@ -1,0 +1,10 @@
+{
+  "name": "tarlane-example-docker-image",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Example Docker image for testing pushes to a container registry.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js"
+  }
+}
