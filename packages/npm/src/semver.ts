@@ -68,6 +68,15 @@ export function maxSatisfyingVersion(
 }
 
 /**
+ * Whether a package.json version is the one being published. Npm drops a leading `v` or `=`,
+ * surrounding whitespace and build metadata from the version before it publishes.
+ */
+export function isPublishedAs(declared: string, published: string): boolean {
+  const cleaned = declared.length > MAX_SEMVER_LENGTH ? null : semver.clean(declared, true);
+  return cleaned !== null && cleaned === semver.clean(published, true);
+}
+
+/**
  * Whether a string parses as a semver range, which npm forbids as a dist-tag. Callers limit the
  * length first.
  */

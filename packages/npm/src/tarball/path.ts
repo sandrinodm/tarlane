@@ -57,6 +57,15 @@ export function decodeTarText(bytes: Uint8Array): string {
 }
 
 /**
+ * Whether every tar reader ends a text field at the same place. Npm drops only the first line after
+ * a NUL, so a line break behind the NUL adds text that other readers never see.
+ */
+export function isUndisputedTarText(bytes: Uint8Array): boolean {
+  const end = bytes.indexOf(0);
+  return end === -1 || decodeTarText(bytes) === UTF8_DECODER.decode(bytes.subarray(0, end));
+}
+
+/**
  * Maximum total tar header blocks (including extension headers) permitted for `maxEntries`.
  */
 export function maxTarHeaders(maxEntries: number): number {
@@ -119,9 +128,42 @@ export function hasTraversalSegment(path: string): boolean {
 }
 
 /**
- * The PAX fields that change which bytes belong to which file.
+ * Whether a link at `rawPath` points at something in the same package. A symbolic link starts from
+ * its own directory, and a hard link from the root of the archive.
+ */
+export function staysInPackage(rawPath: string, target: string, isSymbolic: boolean): boolean {
+  if (target.startsWith('/')) {
+    return false;
+  }
+
+  const parents = isSymbolic ? rawPath.split('/').slice(0, -1) : [];
+  const resolved: Array<string> = [];
+  for (const segment of [...parents, ...target.split('/')]) {
+    if (segment === '..') {
+      // The first segment is the wrapper directory, which a target may name but not leave.
+      if (resolved.length <= 1) {
+        return false;
+      }
+
+      resolved.pop();
+    } else if (segment !== '' && segment !== '.') {
+      resolved.push(segment);
+    }
+  }
+
+  const wrapper = rawPath.split('/').find((segment) => segment !== '' && segment !== '.');
+  return resolved[0] === wrapper;
+}
+
+/**
+ * The PAX fields that change which bytes belong to which file, or where a link points.
  */
 export type PaxFields = {
+  /**
+   * Link target from the last `linkpath` record or long link name header.
+   */
+  linkPath?: string;
+
   /**
    * Value of the last `path` record.
    */
@@ -189,6 +231,11 @@ export function parsePaxFields(content: Uint8Array): ParsedPaxFields {
 function applyPaxRecord(fields: PaxFields, keyword: string, value: string): boolean {
   if (keyword === 'path') {
     fields.path = value.replace(NUL_SUFFIX_PATTERN, '');
+    return value.length > 0 && !value.includes('\0');
+  }
+
+  if (keyword === 'linkpath') {
+    fields.linkPath = value;
     return value.length > 0 && !value.includes('\0');
   }
 

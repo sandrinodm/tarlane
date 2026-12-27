@@ -149,6 +149,10 @@ async function walkHeader(state: TarWalkState): Promise<boolean> {
     return false;
   }
 
+  if (state.strict && header.kind === 'entry' && !header.allowed) {
+    return false;
+  }
+
   const isComplete =
     header.kind === 'extension'
       ? await readExtension(state, header.typeflag, header.size)

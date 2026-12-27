@@ -132,6 +132,7 @@ describe('inspectTarball', () => {
       const compressed = yield* Effect.promise(() => gzip(buildMiniTar(files)));
       expect(yield* inspectTarball(toStream(compressed), limits)).toEqual({
         hasBindingGyp: false,
+        packageJson: '{}',
         readme: { filename: 'README.md', content: '# Hi' },
       });
     }),

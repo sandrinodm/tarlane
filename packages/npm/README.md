@@ -42,15 +42,16 @@ new package summary from [`replacementPackageFields`](src/registry/package-metad
 Import these from [`@tarlane/npm/effect`](src/effect.ts). They stream the archive and
 stop at a size limit.
 
-| Function             | Use                                                           |
-| -------------------- | ------------------------------------------------------------- |
-| `inspectTarball`     | Check a publication and get its README and `binding.gyp` flag |
-| `listGzipTarEntries` | List the files of a stored package                            |
-| `readGzipTarEntry`   | Read one file of a stored package                             |
+| Function             | Use                                                                         |
+| -------------------- | --------------------------------------------------------------------------- |
+| `inspectTarball`     | Check a publication and get its package.json, README and `binding.gyp` flag |
+| `listGzipTarEntries` | List the files of a stored package                                          |
+| `readGzipTarEntry`   | Read one file of a stored package                                           |
 
 All three [read headers the way npm does](src/tarball/header.ts), so the file browser shows
 what an install would unpack. Publish with `strict: true`: it rejects archives that tar
-readers could unpack differently, which could otherwise hide a file from the registry.
+readers could unpack differently, which could otherwise hide a file from the registry. It
+also rejects devices, and links that point outside the package.
 
 `inspectTarball` fails with `TarballTooLarge`, `TarballTooManyEntries` (strict only) or
 `TarballCorrupt`. Serve browsed files with `packageFileContentType` from `@tarlane/npm`,

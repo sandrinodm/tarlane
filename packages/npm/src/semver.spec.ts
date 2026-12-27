@@ -1,7 +1,28 @@
 import semver from 'semver';
 import { describe, expect, it } from 'vite-plus/test';
 
-import { isValidSemverRange, isValidSemverVersion, maxSatisfyingVersion } from './semver.ts';
+import {
+  isPublishedAs,
+  isValidSemverRange,
+  isValidSemverVersion,
+  maxSatisfyingVersion,
+} from './semver.ts';
+
+describe('isPublishedAs', () => {
+  it.each(['1.2.3', 'v1.2.3', '=1.2.3', ' 1.2.3 ', '1.2.3+build.5'])(
+    'treats %j as version 1.2.3',
+    (declared) => {
+      expect(isPublishedAs(declared, '1.2.3')).toBe(true);
+    },
+  );
+
+  it.each(['1.2.4', '1.2', '', 'latest', `1.2.3+${'a'.repeat(300)}`])(
+    'does not treat %j as version 1.2.3',
+    (declared) => {
+      expect(isPublishedAs(declared, '1.2.3')).toBe(false);
+    },
+  );
+});
 
 describe('package SemVer validation', () => {
   it.each([

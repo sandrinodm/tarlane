@@ -24,6 +24,16 @@ describe('abbreviated npm metadata', () => {
     });
   });
 
+  it('derives hasInstallScript from the package.json in the tarball', () => {
+    const manifest = { name: 'pkg', version: '1.0.0' };
+    const flagOf = (options: Parameters<typeof buildAbbreviatedManifest>[1]) =>
+      buildAbbreviatedManifest(manifest, options).hasInstallScript;
+    expect(flagOf({ packageJson: { scripts: { postinstall: 'node x.js' } } })).toBe(true);
+    expect(flagOf({ packageJson: { scripts: { test: 'node x.js' } } })).toBeUndefined();
+    expect(flagOf({ hasBindingGyp: true, packageJson: {} })).toBe(true);
+    expect(flagOf({ hasBindingGyp: true, packageJson: { gypfile: false } })).toBeUndefined();
+  });
+
   it('abbreviates packuments while keeping time for release-age aware clients', () => {
     const abbreviated = abbreviatePackument({
       _id: 'pkg',

@@ -3,9 +3,11 @@ import type { PaxFields } from './path.ts';
 import {
   decodeTarText,
   hasTraversalSegment,
+  isUndisputedTarText,
   MAX_TAR_PATH_LENGTH,
   normalizeTarPath,
   parsePaxFields,
+  staysInPackage,
 } from './path.ts';
 
 /**
@@ -197,6 +199,16 @@ const COMMON_TYPEFLAGS: ReadonlySet<string> = new Set([
 const LINK_TYPEFLAGS: ReadonlySet<string> = new Set(['1', '2']);
 
 /**
+ * Typeflag of a symbolic link.
+ */
+const SYMBOLIC_LINK_TYPEFLAG = '2';
+
+/**
+ * Typeflags of character devices, block devices and FIFOs, which no package can contain.
+ */
+const DEVICE_TYPEFLAGS: ReadonlySet<string> = new Set(['3', '4', '6']);
+
+/**
  * Typeflags of PAX headers, whose link target field npm does not check.
  */
 const PAX_TYPEFLAGS: ReadonlySet<string> = new Set(['x', 'g']);
@@ -206,7 +218,7 @@ const PAX_TYPEFLAGS: ReadonlySet<string> = new Set(['x', 'g']);
  */
 export type TarExtensions = {
   /**
-   * Fields for the next entry, from `x`, `X`, `L` and `N` headers.
+   * Fields for the next entry, from `x`, `X`, `L`, `N` and `K` headers.
    */
   pending: PaxFields;
 
@@ -290,6 +302,11 @@ export type TarHeader =
        * Whether all tar readers interpret this header alike.
        */
       readonly unambiguous: boolean;
+
+      /**
+       * Whether the entry may be part of a package: not a device, nor a link that leaves it.
+       */
+      readonly allowed: boolean;
     };
 
 /**
@@ -329,8 +346,56 @@ export function readTarHeader(block: Uint8Array, extensions: TarExtensions): Tar
     path: normalizeTarPath(rawPath, isDirectory),
     mode: tarOctal(block, TAR_MODE_OFFSET, TAR_MODE_LENGTH) ?? DEFAULT_TAR_MODE,
     size: isDirectory ? 0 : (paxSize ?? declaredSize),
-    unambiguous: COMMON_TYPEFLAGS.has(typeflag) && hasUndisputedSize(type, declaredSize, paxSize),
+    unambiguous: isCommonHeader(block, typeflag) && hasUndisputedSize(type, declaredSize, paxSize),
+    allowed: isAllowedEntry(block, typeflag, rawPath, { ...global, ...pending }.linkPath),
   };
+}
+
+/**
+ * Whether a package may contain the entry. Npm skips devices and links when it unpacks a package,
+ * but other tools create them, also outside the package.
+ */
+function isAllowedEntry(
+  block: Uint8Array,
+  typeflag: string,
+  rawPath: string,
+  longLinkPath: string | undefined,
+): boolean {
+  if (DEVICE_TYPEFLAGS.has(typeflag)) {
+    return false;
+  }
+
+  if (!LINK_TYPEFLAGS.has(typeflag)) {
+    return true;
+  }
+
+  const target = longLinkPath ?? tarText(block, TAR_LINK_NAME_OFFSET, TAR_LINK_NAME_LENGTH);
+  return staysInPackage(rawPath, target, typeflag === SYMBOLIC_LINK_TYPEFLAG);
+}
+
+/**
+ * Whether all tar readers know the entry type, and find the same name, prefix and link target in
+ * the header itself.
+ */
+function isCommonHeader(block: Uint8Array, typeflag: string): boolean {
+  const fields = [
+    [TAR_NAME_OFFSET, TAR_NAME_LENGTH],
+    [TAR_LINK_NAME_OFFSET, TAR_LINK_NAME_LENGTH],
+    // Other header formats store numbers in the prefix field.
+    [TAR_PREFIX_OFFSET, hasUstarMagic(block) ? TAR_PREFIX_LENGTH : 0],
+  ] as const;
+  return (
+    COMMON_TYPEFLAGS.has(typeflag) &&
+    fields.every(([offset, length]) => isUndisputedTarText(block.subarray(offset, offset + length)))
+  );
+}
+
+/**
+ * Whether a header has the ustar magic, and so a prefix field.
+ */
+function hasUstarMagic(block: Uint8Array): boolean {
+  const magic = block.subarray(TAR_MAGIC_OFFSET, TAR_MAGIC_OFFSET + USTAR_MAGIC.length);
+  return magic.every((byte, index) => byte === USTAR_MAGIC.charCodeAt(index));
 }
 
 /**
@@ -366,7 +431,8 @@ export function applyTarExtension(
   extensions: TarExtensions,
 ): 'applied' | 'ambiguous' | 'invalid' {
   if (typeflag === 'K') {
-    return 'applied';
+    extensions.pending = { ...extensions.pending, linkPath: decodeTarText(content) };
+    return isPaddedText(content) ? 'applied' : 'ambiguous';
   }
 
   if (typeflag === 'L' || typeflag === 'N') {
@@ -389,7 +455,7 @@ export function applyTarExtension(
 
   if (typeflag === 'g') {
     extensions.global = { ...extensions.global, ...fields };
-    const changesEntries = fields.path !== undefined || fields.size !== undefined;
+    const changesEntries = Object.keys(fields).length > 0;
     return unambiguous && !changesEntries ? 'applied' : 'ambiguous';
   }
 
@@ -427,8 +493,7 @@ function tarEntryType(typeflag: string, name: string): TarEntry['type'] | null {
  * Puts the ustar prefix before a name. Other header formats store something else in that field.
  */
 function withPrefix(block: Uint8Array, name: string): string {
-  const magic = block.subarray(TAR_MAGIC_OFFSET, TAR_MAGIC_OFFSET + USTAR_MAGIC.length);
-  if (!magic.every((byte, index) => byte === USTAR_MAGIC.charCodeAt(index))) {
+  if (!hasUstarMagic(block)) {
     return name;
   }
 

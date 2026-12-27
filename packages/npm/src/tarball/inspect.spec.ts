@@ -147,13 +147,21 @@ describe('listGzipTarEntriesFromStream', () => {
   it('strips a wrapper directory without a trailing slash', async () => {
     const tar = concat([header('package', 0, '5'), header('package/package', 0), END]);
     await expect(listPaths(tar)).resolves.toEqual(['package']);
-    await expect(inspectStrictly(tar)).resolves.toEqual({ hasBindingGyp: false, readme: null });
+    await expect(inspectStrictly(tar)).resolves.toEqual({
+      hasBindingGyp: false,
+      packageJson: null,
+      readme: null,
+    });
   });
 
   it('keeps whitespace in file names', async () => {
     const tar = concat([header('package/a.js', 0), header('package/a.js ', 0), END]);
     await expect(listPaths(tar)).resolves.toEqual(['a.js', 'a.js ']);
-    await expect(inspectStrictly(tar)).resolves.toEqual({ hasBindingGyp: false, readme: null });
+    await expect(inspectStrictly(tar)).resolves.toEqual({
+      hasBindingGyp: false,
+      packageJson: null,
+      readme: null,
+    });
   });
 
   it('caps extension header bytes and path length', async () => {
@@ -291,6 +299,7 @@ describe('archives that tar readers could unpack differently', () => {
     block.set(ENCODER.encode(`${checksum.padStart(6, '0')}\0 `), 148);
     await expect(inspectStrictly(concat([block, END]))).resolves.toEqual({
       hasBindingGyp: true,
+      packageJson: null,
       readme: null,
     });
   });
@@ -306,6 +315,60 @@ describe('archives that tar readers could unpack differently', () => {
     await expect(inspectStrictly(tar)).rejects.toThrow('invalid or incomplete tar archive');
   });
 
+  it.each<Readonly<{ name: string; blocks: Array<Uint8Array> }>>([
+    {
+      name: 'a name that some readers cut at the NUL',
+      blocks: [header(`package/a.js\0\n${'a'.repeat(86)}`, 0)],
+    },
+    { name: 'a character device', blocks: [header('package/dev', 0, '3')] },
+    { name: 'a FIFO', blocks: [header('package/pipe', 0, '6')] },
+    {
+      name: 'an absolute symbolic link',
+      blocks: [header('package/link', 0, '2', '', '/etc/passwd')],
+    },
+    {
+      name: 'a symbolic link out of the package',
+      blocks: [header('package/lib/link', 0, '2', '', '../../.npmrc')],
+    },
+    {
+      name: 'a hard link out of the package',
+      blocks: [header('package/link', 0, '1', '', 'other/file')],
+    },
+    {
+      name: 'a long link name out of the package',
+      blocks: [
+        ...entry('LongLink', ENCODER.encode('../secret\0'), 'K'),
+        header('package/link', 0, '2', '', 'a.js'),
+      ],
+    },
+    {
+      name: 'a PAX link path out of the package',
+      blocks: [
+        ...entry('PaxHeader', paxRecord('linkpath', '../secret'), 'x'),
+        header('package/link', 0, '2', '', 'a.js'),
+      ],
+    },
+  ])('rejects $name', async ({ blocks }) => {
+    const tar = concat([header('package/a.txt', 0), ...blocks, END]);
+    await expect(inspectStrictly(tar)).rejects.toThrow('invalid or incomplete tar archive');
+  });
+
+  it('accepts links that stay in the package and returns its package.json', async () => {
+    const packageJson = '{"name":"demo","version":"1.0.0"}';
+    const tar = concat([
+      ...entry('package/package.json', ENCODER.encode(packageJson)),
+      ...entry('LongLink', ENCODER.encode('../a.js\0'), 'K'),
+      header('package/lib/soft', 0, '2', '', '../a.js'),
+      header('package/lib/hard', 0, '1', '', 'package/a.js'),
+      END,
+    ]);
+    await expect(inspectStrictly(tar)).resolves.toEqual({
+      hasBindingGyp: false,
+      packageJson,
+      readme: null,
+    });
+  });
+
   it('accepts the harmless extensions that packers write', async () => {
     const tar = concat([
       ...entry('PaxGlobal', paxRecord('comment', 'commit id'), 'g'),
@@ -314,7 +377,11 @@ describe('archives that tar readers could unpack differently', () => {
       header('package/link', 0, '2', '', 'a.js'),
       END,
     ]);
-    await expect(inspectStrictly(tar)).resolves.toEqual({ hasBindingGyp: false, readme: null });
+    await expect(inspectStrictly(tar)).resolves.toEqual({
+      hasBindingGyp: false,
+      packageJson: null,
+      readme: null,
+    });
   });
 });
 
@@ -384,6 +451,7 @@ describe('inspectGzipTarball', () => {
       }),
     ).resolves.toEqual({
       readme: { filename: 'ReAdMe.Markdown', content: 'first README' },
+      packageJson: null,
       hasBindingGyp: true,
     });
   });
@@ -414,7 +482,7 @@ describe('inspectGzipTarball', () => {
         maxBytes: tar.byteLength,
         maxReadmeBytes: 1024,
       }),
-    ).resolves.toEqual({ hasBindingGyp: true, readme: null });
+    ).resolves.toEqual({ hasBindingGyp: true, packageJson: null, readme: null });
   });
 
   it('rejects malformed PAX records, oversized extensions, traversal, and duplicates in strict mode', async () => {
@@ -497,7 +565,7 @@ describe('inspectGzipTarball', () => {
         pieces(await gzipTar(validNestedTar)),
         strictLimits(validNestedTar.byteLength),
       ),
-    ).resolves.toEqual({ hasBindingGyp: false, readme: null });
+    ).resolves.toEqual({ hasBindingGyp: false, packageJson: null, readme: null });
 
     const tooManyEntriesTar = concat([
       header('package/a.js', 0),
@@ -555,7 +623,7 @@ describe('inspectGzipTarball', () => {
     // Readers that only look for metadata stop at the limit instead of failing.
     await expect(
       inspectGzipTarball(pieces(compressed), { maxBytes: tar.byteLength, maxReadmeBytes: 1024 }),
-    ).resolves.toEqual({ hasBindingGyp: false, readme: null });
+    ).resolves.toEqual({ hasBindingGyp: false, packageJson: null, readme: null });
   });
 
   it('matches UTF-8 truncation for malformed bytes, a BOM, and multi-byte characters', async () => {
@@ -579,6 +647,7 @@ describe('inspectGzipTarball', () => {
           }),
         ).resolves.toEqual({
           readme: { filename: 'README.md', content: expected },
+          packageJson: null,
           hasBindingGyp: false,
         });
       }),
@@ -600,7 +669,7 @@ describe('inspectGzipTarball', () => {
         maxBytes: tar.byteLength,
         maxReadmeBytes: 12,
       }),
-    ).resolves.toEqual({ readme: null, hasBindingGyp: true });
+    ).resolves.toEqual({ readme: null, packageJson: null, hasBindingGyp: true });
   });
 
   it('discards metadata for an entry whose content ends early', async () => {
@@ -614,7 +683,7 @@ describe('inspectGzipTarball', () => {
         maxBytes: tar.byteLength,
         maxReadmeBytes: 12,
       }),
-    ).resolves.toEqual({ readme: null, hasBindingGyp: true });
+    ).resolves.toEqual({ readme: null, packageJson: null, hasBindingGyp: true });
   });
 
   it('enforces the expansion limit and validates the gzip trailer after the tar end marker', async () => {
@@ -622,6 +691,7 @@ describe('inspectGzipTarball', () => {
     const compressed = await gzipTar(tar);
     const limits = { maxBytes: tar.byteLength, maxReadmeBytes: 0 };
     await expect(inspectGzipTarball(pieces(compressed), limits)).resolves.toEqual({
+      packageJson: null,
       readme: null,
       hasBindingGyp: false,
     });

@@ -21,6 +21,7 @@ export {
 } from './names.ts';
 export {
   compareSemverVersions,
+  isPublishedAs,
   isValidSemverRange,
   isValidSemverVersion,
   maxSatisfyingVersion,

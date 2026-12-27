@@ -29,6 +29,20 @@ export const nextMetadataRevision = Effect.fn('Npm.nextMetadataRevision')(functi
 });
 
 /**
+ * SQL for the next revision of the `npm_packages` row being updated, for updates that did not read
+ * the row first.
+ */
+export const nextRevisionInPlace = sql`(CAST(substr("metadata_rev", 1, instr("metadata_rev", '-') - 1) AS INTEGER) + 1) || '-' || lower(hex(randomblob(8)))`;
+
+/**
+ * SQL for the revision of an `npm_packages` row that is given a visibility. Only a real change gets
+ * a new revision, which announces it on the change feed.
+ */
+export function revisionForVisibility(visibility: 'public' | 'private') {
+  return sql`CASE WHEN "visibility" <> ${visibility} THEN ${nextRevisionInPlace} ELSE "metadata_rev" END`;
+}
+
+/**
  * Only snapshot conflicts are retriable. Preserve ordinary SQL failures.
  */
 export function isRevisionConflict(error: unknown): boolean {

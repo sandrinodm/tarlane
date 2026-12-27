@@ -16,6 +16,12 @@ export type TarballInspection = {
   hasBindingGyp: boolean;
 
   /**
+   * Text of the package.json at the package root, or null when there is none or it is larger than
+   * {@link MAX_PACKAGE_JSON_BYTES}.
+   */
+  packageJson: string | null;
+
+  /**
    * First regular README at the package root, with its original filename.
    */
   readme: { filename: string; content: string } | null;
@@ -46,6 +52,11 @@ export type TarballInspectionLimits = {
    */
   maxEntries?: number;
 };
+
+/**
+ * Largest package.json read from an archive, in bytes (1 MiB).
+ */
+const MAX_PACKAGE_JSON_BYTES = 1024 * 1024;
 
 /**
  * Entry paths seen by a strict inspection, used to reject duplicates and collisions.
@@ -217,6 +228,15 @@ async function inspectEntry(
     return isComplete;
   }
 
+  if (path === 'package.json' && size <= MAX_PACKAGE_JSON_BYTES) {
+    const pieces: Array<string> = [];
+    const isComplete = await consumeTarText(tar, size, (text) => {
+      pieces.push(text);
+    });
+    result.packageJson = isComplete ? pieces.join('') : null;
+    return isComplete;
+  }
+
   const isComplete = await tar.consume(size);
   if (isComplete && path === 'binding.gyp') {
     result.hasBindingGyp = true;
@@ -238,7 +258,7 @@ export async function inspectGzipTarball(
   assertDecompressionLimit(maxBytes);
   assertDecompressionLimit(maxReadmeBytes);
   assertDecompressionLimit(maxEntries);
-  const result: TarballInspection = { hasBindingGyp: false, readme: null };
+  const result: TarballInspection = { hasBindingGyp: false, packageJson: null, readme: null };
   const paths: StrictPaths = {
     entries: new Set(),
     parents: new Set(),

@@ -15,6 +15,12 @@ export type AbbreviatedManifestOptions = {
   hasBindingGyp?: boolean;
 
   /**
+   * The package.json inside the tarball. Npm runs its install scripts, so they count even when the
+   * manifest of the publish document leaves them out.
+   */
+  packageJson?: { readonly gypfile?: unknown; readonly scripts?: unknown };
+
+  /**
    * Whether a `hasInstallScript` value already on the manifest is trusted. True only for manifests
    * computed by another registry; publish documents are client input and must not be able to hide
    * install scripts.
@@ -112,7 +118,8 @@ export function buildAbbreviatedManifest(
   const hasInstallScript =
     (options.trustDeclaredInstallScript === true && manifest.hasInstallScript === true) ||
     declaresInstallScript(manifest.scripts) ||
-    (options.hasBindingGyp === true && manifest.gypfile !== false);
+    declaresInstallScript(options.packageJson?.scripts) ||
+    (options.hasBindingGyp === true && (options.packageJson ?? manifest).gypfile !== false);
   if (hasInstallScript) {
     pairs.push(['hasInstallScript', true]);
   }
@@ -124,7 +131,7 @@ export function buildAbbreviatedManifest(
  * Reports whether package scripts run during install, which npm surfaces as `hasInstallScript` so
  * clients can honour `--ignore-scripts` policies.
  */
-function declaresInstallScript(scripts: JsonValue | undefined): boolean {
+function declaresInstallScript(scripts: unknown): boolean {
   return (
     Predicate.isObject(scripts) &&
     ('preinstall' in scripts || 'install' in scripts || 'postinstall' in scripts)
