@@ -6,7 +6,7 @@ import { RegistryApi } from '../api/api.ts';
  * Server URL written into the OpenAPI document when the caller does not pass the registry's public
  * URL.
  */
-export const defaultOpenApiServerUrl = 'https://registry.example.com';
+const defaultOpenApiServerUrl = 'https://registry.example.com';
 
 /**
  * Matches a router parameter such as `:name` and captures its name.

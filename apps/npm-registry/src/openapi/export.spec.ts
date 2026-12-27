@@ -5,15 +5,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { RegistryOpenApiOperation, RegistryOpenApiPathItem } from './export.ts';
 
-import published from '../../openapi.json';
 import referenceJson from '../../reference/npm-registry-api.openapi.json';
 import { RegistryApi } from '../api/api.ts';
 import { testEnv } from '../test/env.ts';
 import { fetchWithRegistryAuthDisabled } from '../test/registry-auth.ts';
 import { createRegistryOpenApiDocument, documentedPath } from './export.ts';
 
-it('keeps the docs site snapshot aligned with the registry export', () => {
-  expect(published).toEqual(createRegistryOpenApiDocument());
+it('matches the document the docs site reads', async () => {
+  const document = createRegistryOpenApiDocument();
+  await expect(`${JSON.stringify(document, null, 2)}\n`).toMatchFileSnapshot('../../openapi.json');
 });
 
 type OpenApiDocument = ReturnType<typeof createRegistryOpenApiDocument>;

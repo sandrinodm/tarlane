@@ -7,11 +7,10 @@
     "check": "effect-tsgo vp check --fix",
     "format": "vp fmt",
     "lint": "effect-tsgo vp lint --fix",
-    "openapi:export": "tsx scripts/export-openapi.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@tarlane/credentials": "workspace:*",
@@ -32,7 +31,6 @@
     "@tarlane/ts-config": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
-    "tsx": "4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

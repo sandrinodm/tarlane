@@ -45,10 +45,9 @@ function npmAudienceEnv(domain: string | undefined): { OIDC_AUDIENCE?: string } 
 /**
  * Optional npm registry features read from `.env` at deploy time.
  *
- * `NPM_SIGNING_PRIVATE_KEY` turns on registry signatures
- * (`apps/npm-registry/scripts/generate-signing-key.ts` creates one); `CLOUDFLARE_ACCOUNT_ID` with
- * `ANALYTICS_API_TOKEN` (Account Analytics read) turns on the downloads API. Secrets are bound as
- * Worker secrets.
+ * `NPM_SIGNING_PRIVATE_KEY` turns on registry signatures (the npm registry README has the command
+ * that creates one); `CLOUDFLARE_ACCOUNT_ID` with `ANALYTICS_API_TOKEN` (Account Analytics read)
+ * turns on the downloads API. Secrets are bound as Worker secrets.
  */
 function npmRegistryOptionalEnv(settings: DeploySettings) {
   return omitUndefined({

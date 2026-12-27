@@ -335,7 +335,7 @@ The table lists the values the Worker receives.
 | `MAX_README_BYTES_IN_D1`          | Deprecated compatibility fallback for the previous README byte limit name. Keep it during rollout until all environments define `MAX_README_BYTES`.                 |
 | `PRIVATE_NOT_FOUND_MODE`          | `hide` (the default) masks private read denials as 404. With `reveal`, an authenticated caller lacking access gets 403.                                             |
 | `REGISTRY_REQUIRE_AUTH`           | Requires registry authentication before serving all non-OIDC routes unless set to `false`, `0`, `no`, or `off`. Defaults to `true`.                                 |
-| `NPM_SIGNING_PRIVATE_KEY`         | Optional PKCS#8 ECDSA P-256 key (PEM or base64) for `dist.signatures`. `scripts/generate-signing-key.ts` creates one.                                               |
+| `NPM_SIGNING_PRIVATE_KEY`         | Optional PKCS#8 ECDSA P-256 key (PEM or base64) for `dist.signatures`. See [how to create one](#signing-key).                                                       |
 | `DOWNLOADS`                       | Analytics Engine dataset binding receiving one data point per tarball download.                                                                                     |
 | `DOWNLOADS_DATASET`               | Dataset name used by the downloads API's SQL queries. Defaults to `npm_downloads`.                                                                                  |
 | `CLOUDFLARE_ACCOUNT_ID`           | Account id for Analytics Engine SQL queries.                                                                                                                        |
@@ -351,6 +351,18 @@ generates `OIDC_REPLAY_HASH_SECRET`, and derives `NPM_REGISTRY_PUBLIC_URL` and
 `OIDC_AUDIENCE` from the Worker URL or the configured npm domain, using the hostname
 without a port. Deployments whose default audience previously included a port
 must recreate their trusted publishers.
+
+### Signing key
+
+Print a new key for `NPM_SIGNING_PRIVATE_KEY`:
+
+```sh
+openssl ecparam -name prime256v1 -genkey -noout |
+  openssl pkcs8 -topk8 -nocrypt -outform DER |
+  openssl base64 -A
+```
+
+Once deployed, `/-/npm/v1/keys` lists its public key and key id.
 
 ### Upstream reads
 

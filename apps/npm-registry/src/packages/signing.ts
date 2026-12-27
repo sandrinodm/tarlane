@@ -96,8 +96,8 @@ const HIGH_BIT = 0x80;
 /**
  * Imports, retains and uses the registry's ECDSA signing key.
  *
- * `NPM_SIGNING_PRIVATE_KEY` holds a PKCS#8 ECDSA P-256 private key, as PEM or bare base64 DER.
- * `scripts/generate-signing-key.ts` creates one.
+ * `NPM_SIGNING_PRIVATE_KEY` holds a PKCS#8 ECDSA P-256 private key, as PEM or bare base64 DER. The
+ * README has the command that creates one.
  */
 export class SigningKeys extends Context.Service<
   SigningKeys,
