@@ -1,0 +1,33 @@
+{
+  "name": "@tarlane/trusted-publishing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./effect": {
+      "types": "./src/effect.ts",
+      "default": "./src/effect.ts"
+    }
+  },
+  "scripts": {
+    "check": "effect-tsgo vp check --fix",
+    "format": "vp fmt",
+    "lint": "effect-tsgo vp lint --fix",
+    "test": "vp test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@tarlane/ts-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
