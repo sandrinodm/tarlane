@@ -1,0 +1,22 @@
+# Security headers for every static asset served directly by Cloudflare Assets.
+/*
+  Content-Security-Policy: default-src 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+
+# Content-hashed Vite chunks.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+# Stable links in server-rendered documents must pick up the current release.
+/dashboard.js
+  Cache-Control: no-cache
+/registry.css
+  Cache-Control: no-cache

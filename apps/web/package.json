@@ -1,0 +1,38 @@
+{
+  "name": "@tarlane/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "effect-tsgo vp check --fix",
+    "format": "vp fmt",
+    "lint": "effect-tsgo vp lint --fix",
+    "test": "vp test",
+    "test:watch": "vp test watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json"
+  },
+  "dependencies": {
+    "@tarlane/credentials": "workspace:*",
+    "@tarlane/crypto": "workspace:*",
+    "@tarlane/db": "workspace:*",
+    "@tarlane/logger": "workspace:*",
+    "@tarlane/net": "workspace:*",
+    "@tarlane/npm": "workspace:*",
+    "@tarlane/oci": "workspace:*",
+    "@tarlane/storage": "workspace:*",
+    "@tarlane/trusted-publishing": "workspace:*",
+    "@tarlane/workers": "workspace:*",
+    "effect": "catalog:",
+    "oauth4webapi": "^3.8.9"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@tarlane/ts-config": "workspace:*",
+    "@types/node": "catalog:",
+    "jose": "^6.3.1",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "yaml": "^2.9.1"
+  }
+}

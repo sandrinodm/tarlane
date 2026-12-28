@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@tarlane/ts-config/node",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/typescript/scripts.tsbuildinfo"
+  },
+  "include": ["vite.config.ts", "scripts/**/*.ts", "vitest.config.ts"]
+}

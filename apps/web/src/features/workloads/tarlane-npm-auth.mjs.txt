@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// Exchanges this CI job's OIDC identity for a short-lived read-only Tarlane npm token.
+//   node tarlane-npm-auth.mjs          writes //<host>/:_authToken=<token> to the user .npmrc (npm, pnpm, Bun)
+//   node tarlane-npm-auth.mjs --print  prints the token (Yarn Berry, bunfig)
+// Token source, first match wins: TARLANE_ID_TOKEN (GitLab id_tokens, CircleCI, any CI),
+// GitHub Actions (needs `permissions: id-token: write`), Vercel (VERCEL_OIDC_TOKEN[_FILE]).
+// The .npmrc is $NPM_CONFIG_USERCONFIG when set (actions/setup-node's registry-url sets it), else ~/.npmrc.
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+const fail = (message) => { console.error(`tarlane-npm-auth: ${message}`); process.exit(1); };
+const registry = (process.env.TARLANE_REGISTRY_URL ?? '').replace(/\/+$/, '');
+if (!/^https:\/\/[a-z0-9.\-:\[\]]+$/.test(registry) || !URL.canParse(registry) || new URL(registry).origin !== registry) fail('set TARLANE_REGISTRY_URL to the registry origin, e.g. https://registry.example.com');
+const { host, hostname } = new URL(registry);
+const audience = process.env.TARLANE_OIDC_AUDIENCE || `npm:${hostname}`;
+
+async function call(url, init, label) {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000), ...init });
+  if (!response.ok) fail(`${label} failed with HTTP ${response.status}`);
+  return response.json();
+}
+
+const token = (value, label) => (typeof value === 'string' && value ? value : fail(`${label} returned no token`));
+
+async function oidcToken() {
+  const explicit = process.env.TARLANE_ID_TOKEN?.trim();
+  if (explicit) return explicit;
+  const { ACTIONS_ID_TOKEN_REQUEST_URL: ghUrl, ACTIONS_ID_TOKEN_REQUEST_TOKEN: ghToken } = process.env;
+  if (ghUrl && ghToken) {
+    const url = new URL(ghUrl);
+    url.searchParams.set('audience', audience);
+    const label = 'GitHub OIDC token request';
+    return token((await call(url, { headers: { authorization: `bearer ${ghToken}` } }, label)).value, label);
+  }
+  const file = process.env.VERCEL_OIDC_TOKEN_FILE;
+  const vercel = (file ? readFileSync(file, 'utf8') : process.env.VERCEL_OIDC_TOKEN ?? '').trim();
+  if (vercel) {
+    const body = JSON.stringify({ token: vercel, aud: audience, jti: randomUUID() });
+    const label = 'Vercel audience exchange';
+    return token((await call('https://oidc.vercel.com/~token', { method: 'POST', headers: { 'content-type': 'application/json' }, body }, label)).token, label);
+  }
+  fail('no OIDC token: set TARLANE_ID_TOKEN, grant `id-token: write` (GitHub), or enable Vercel OIDC Federation');
+}
+
+const result = await call(`${registry}/-/tarlane/v1/oidc/token/exchange/install`, {
+  method: 'POST',
+  headers: {
+    authorization: `Bearer ${await oidcToken()}`,
+    'x-tarlane-deployment-id': process.env.VERCEL_DEPLOYMENT_ID ?? '',
+    'x-tarlane-git-sha': process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? process.env.CI_COMMIT_SHA ?? process.env.CIRCLE_SHA1 ?? '',
+  },
+}, 'Tarlane token exchange');
+
+const accessToken = token(result.token, 'Tarlane token exchange');
+if (process.argv.includes('--print')) { process.stdout.write(accessToken); process.exit(0); }
+const npmrc = process.env.NPM_CONFIG_USERCONFIG || process.env.npm_config_userconfig || join(homedir(), '.npmrc');
+const prefix = `//${host}/:_authToken=`;
+// Restrict an existing file before the token goes in; new files are created 0600.
+if (existsSync(npmrc)) chmodSync(npmrc, 0o600);
+const kept = existsSync(npmrc) ? readFileSync(npmrc, 'utf8').split('\n').filter((line) => !line.startsWith(prefix)) : [];
+writeFileSync(npmrc, `${[...kept.filter((line) => line.trim() !== ''), `${prefix}${accessToken}`].join('\n')}\n`, { mode: 0o600 });
+console.error(`tarlane-npm-auth: wrote a read-only token for ${host} to ${npmrc} (expires ${result.expires})`);
