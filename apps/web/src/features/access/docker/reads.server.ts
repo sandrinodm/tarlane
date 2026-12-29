@@ -39,7 +39,7 @@ import type { DockerGrantCandidate, DockerRepositoryGrant, MyDockerAccess } from
 const PRIVATE_NO_STORE_CACHE_CONTROL = 'private, no-store';
 
 /**
- * Trims a string before the checks that follow, as zod's `.trim()` did.
+ * Trims a string before the checks that follow.
  */
 const TrimmedString = Schema.String.pipe(Schema.decode(SchemaTransformation.trim()));
 

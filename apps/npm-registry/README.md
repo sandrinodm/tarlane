@@ -234,8 +234,7 @@ shows how to pass the token to npm without printing it.
   retained in D1 before signing, and remain available after rotation or disabling
   signing. Run maintenance with the old secret still configured before
   rotating. Maintenance retains it even if every
-  version is already signed. Keys discarded before this upgrade cannot be recovered
-  from signatures. Import their public keys or re-sign affected versions with cleanup.
+  version is already signed.
 - Uploaded provenance remains available through the authenticated
   `/-/npm/v1/attestations/{package}@{version}` artifact endpoint. Local manifests
   omit `dist.attestations` because npm 11 requires a registry-signed publish attestation
@@ -332,7 +331,6 @@ The table lists the values the Worker receives.
 | `MAX_PUBLISH_BYTES`               | Maximum decoded tarball bytes accepted by publish validation (default 50 MiB). Expanded archives are also capped at the smaller of this value and 50 MiB.           |
 | `MAX_JSON_BODY_BYTES`             | Maximum JSON request body bytes for publishing and staging (default 70 MiB). Access changes accept at most 16 KiB and dist-tags 4 KiB.                              |
 | `MAX_README_BYTES`                | README truncation limit at publish. Default 256 KiB, capped at 1 MiB.                                                                                               |
-| `MAX_README_BYTES_IN_D1`          | Deprecated compatibility fallback for the previous README byte limit name. Keep it during rollout until all environments define `MAX_README_BYTES`.                 |
 | `PRIVATE_NOT_FOUND_MODE`          | `hide` (the default) masks private read denials as 404. With `reveal`, an authenticated caller lacking access gets 403.                                             |
 | `REGISTRY_REQUIRE_AUTH`           | Requires registry authentication before serving all non-OIDC routes unless set to `false`, `0`, `no`, or `off`. Defaults to `true`.                                 |
 | `NPM_SIGNING_PRIVATE_KEY`         | Optional PKCS#8 ECDSA P-256 key (PEM or base64) for `dist.signatures`. See [how to create one](#signing-key).                                                       |
@@ -349,8 +347,7 @@ Publishing and staging stream tarballs into temporary R2 objects and retain only
 `tarlane deploy` creates the D1 database and R2 bucket, applies migrations,
 generates `OIDC_REPLAY_HASH_SECRET`, and derives `NPM_REGISTRY_PUBLIC_URL` and
 `OIDC_AUDIENCE` from the Worker URL or the configured npm domain, using the hostname
-without a port. Deployments whose default audience previously included a port
-must recreate their trusted publishers.
+without a port.
 
 ### Signing key
 

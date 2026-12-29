@@ -15,7 +15,7 @@ import { maskTokenSecret, tokenPrefixForSecret } from '@tarlane/credentials';
 import { generateTokenSecret, hashTokenSecret } from '@tarlane/credentials/effect';
 import { tokens } from '@tarlane/db';
 import * as Sql from '@tarlane/db/sql';
-import { Effect, Predicate, Schema, SchemaGetter } from 'effect';
+import { Effect, Schema, SchemaGetter } from 'effect';
 
 import type { TokenCreateResult } from './model.ts';
 
@@ -80,8 +80,7 @@ const optionalTarget = Schema.NullOr(
 );
 
 /**
- * Request schema for creating dashboard-managed automation tokens, applied after legacy field
- * normalization.
+ * Request schema for creating dashboard-managed automation tokens.
  */
 const CreateTokenSchema = Schema.Struct({
   /**
@@ -117,16 +116,6 @@ const CreateTokenSchema = Schema.Struct({
    * Scope or package target when `scopeType` is not `all`.
    */
   scopeTarget: optionalTarget,
-
-  /**
-   * Legacy read-only flag preserved for backwards compatibility.
-   */
-  readonly: Schema.Boolean.pipe(Schema.withDecodingDefaultType(Effect.succeed(true))),
-
-  /**
-   * Legacy package target field preserved for backwards compatibility.
-   */
-  packageTarget: optionalTarget,
 
   /**
    * Optional expiration window in days, or null for no expiration.
@@ -241,39 +230,6 @@ export const listNpmTokensHandler = Effect.fn('npmTokens.listNpmTokensHandler')(
 });
 
 /**
- * Upgrades the legacy token form fields (`permission`, `readonly`, `packageTarget`) to
- * `permissions`, `scopeType` and `scopeTarget`, then decodes with {@link CreateTokenSchema}.
- */
-const decodeCreateTokenInput = Effect.fnUntraced(function* (input: unknown) {
-  if (!Predicate.isObject(input)) {
-    return yield* decodeInput(CreateTokenSchema)(input);
-  }
-
-  const nextInput = { ...input };
-  if (!('permissions' in nextInput) && 'permission' in nextInput) {
-    nextInput.permissions = [nextInput.permission];
-  }
-
-  if (!('permissions' in nextInput) && nextInput.readonly === false) {
-    nextInput.permissions = ['read', 'publish'];
-  }
-
-  if (
-    !('scopeType' in nextInput) &&
-    !('scopeTarget' in nextInput) &&
-    typeof nextInput.packageTarget === 'string'
-  ) {
-    const packageTarget = nextInput.packageTarget.trim();
-    if (packageTarget.length > 0) {
-      nextInput.scopeType = 'package';
-      nextInput.scopeTarget = packageTarget;
-    }
-  }
-
-  return yield* decodeInput(CreateTokenSchema)(nextInput);
-});
-
-/**
  * Creates an npm automation token from dashboard input.
  *
  * Guarded by the signed-in user check, which runs after the input is decoded and before any query.
@@ -284,7 +240,7 @@ const decodeCreateTokenInput = Effect.fnUntraced(function* (input: unknown) {
 export const createTokenHandler = Effect.fn('npmTokens.createTokenHandler')(function* (
   input: unknown,
 ) {
-  const data = yield* decodeCreateTokenInput(input);
+  const data = yield* decodeInput(CreateTokenSchema)(input);
   const user = yield* (yield* CurrentUser).required;
   const now = yield* nowSeconds;
   const secret = yield* generateTokenSecret('npm');
@@ -330,7 +286,6 @@ export const createTokenHandler = Effect.fn('npmTokens.createTokenHandler')(func
       readonly,
       canRead,
       canPublish,
-      packageTarget: data.packageTarget,
       expiresAt,
     },
   });

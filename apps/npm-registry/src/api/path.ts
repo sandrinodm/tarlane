@@ -47,8 +47,7 @@ export function encodeScopedPackagePath(path: string): string {
  * except the reserved characters `decodeURI` keeps.
  *
  * `%25` is protected from double decoding, and a path with a malformed escape is returned
- * undecoded. The rule matches Hono's `getPath`, and the registry keeps it so exemptions and routes
- * are decided on the same string.
+ * undecoded. Authentication exemptions and routes are decided on this one string.
  */
 export function decodedRequestPath(url: string): string {
   const start = url.indexOf('/', url.indexOf(':') + PATH_SEARCH_OFFSET);

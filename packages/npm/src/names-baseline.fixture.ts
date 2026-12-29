@@ -40,7 +40,7 @@ export type PackageName = {
  * Safely decodes one route segment from an npm package URL.
  *
  * Npm clients may send scoped names as `%40scope%2Fpkg`; malformed escape sequences should be
- * treated as invalid names instead of throwing through the Hono request pipeline.
+ * treated as invalid names instead of throwing.
  */
 function decodePackageSegment(value: string): string | null {
   try {

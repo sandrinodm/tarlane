@@ -53,10 +53,10 @@ async function sha512Integrity(bytes: Uint8Array): Promise<string> {
 /**
  * Authenticated, state-changing flows replayed against the recording.
  *
- * `fixtures/flows.json` holds what the Hono edge answered, step by step, to each flow on its own
- * package names and tokens. The flow runs again on the edge with fresh names and tokens and every
- * step is compared with the recording after the names, timestamps and generated ids are replaced.
- * See `parity.spec.ts` for the read-only matrix. The recording pins the deliberate wire changes for
+ * `fixtures/flows.json` holds the pinned answers, step by step, to each flow on its own package
+ * names and tokens. The flow runs again on the edge with fresh names and tokens and every step is
+ * compared with the recording after the names, timestamps and generated ids are replaced. See
+ * `parity.spec.ts` for the read-only matrix. The recording pins the deliberate wire changes for
  * dist-tag caching, hook secret redaction, and upstream tarball revalidation with source-scoped
  * validators.
  */

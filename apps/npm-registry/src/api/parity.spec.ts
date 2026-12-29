@@ -43,9 +43,9 @@ async function runSequential<T>(
 /**
  * Recorded parity of the registry edge.
  *
- * The recording in `fixtures/matrix.json` holds what the Hono edge answered to every request of the
- * matrix: status, every header and the body verbatim, and how much background work it scheduled.
- * Each request goes to the edge with the same bytes and what a client sees is compared with the
+ * The recording in `fixtures/matrix.json` holds the pinned answer to every request of the matrix:
+ * status, every header and the body verbatim, and how much background work it scheduled. Each
+ * request goes to the edge with the same bytes and what a client sees is compared with the
  * recording. Only values that differ from one run to the next are normalized (see `normalizeRun`).
  * The recording pins intentional changes to dist-tag cache headers and the lower query count when
  * the packument and visibility share one read.
@@ -695,7 +695,7 @@ describe('registry-wide auth gate', () => {
     });
 
     // Everything that got past the gate is an OIDC exchange path (any method:
-    // the exemption is on the path, as before; wrong methods then find no route).
+    // the exemption is on the path; wrong methods then find no route).
     const unexpected = exempt.filter((entry) => {
       const path = entry.slice(entry.indexOf(' ') + 1).split(/[?#]/)[0] ?? '';
       const decoded = (() => {

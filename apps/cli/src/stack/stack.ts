@@ -378,7 +378,7 @@ const requireLocalDevelopment = Effect.gen(function* () {
   if (!context.dev) {
     return yield* settingFailure(
       'The source tree only runs locally with `pnpm dev`. To deploy it to Cloudflare, run ' +
-        '`pnpm cli:build` and then `node apps/cli/dist/package/bin/tarlane.mjs deploy`. ' +
+        '`pnpm build` and then `node apps/cli/dist/package/bin/tarlane.mjs deploy`. ' +
         'Nothing was changed.',
     );
   }

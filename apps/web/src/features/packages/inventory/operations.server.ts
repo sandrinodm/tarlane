@@ -136,7 +136,7 @@ const ListPackagesSchema = Schema.Struct({
 export const listPackagesHandler = Effect.fn('packages.listPackagesHandler')(function* (
   input: unknown,
 ) {
-  // A missing input means "use the defaults", as the zod object default did.
+  // A missing input means "use the defaults".
   const data = yield* decodeInput(ListPackagesSchema)(input === undefined ? {} : input);
   yield* (yield* CurrentUser).required;
   yield* (yield* ResponseHeaders).set('cache-control', PRIVATE_NO_STORE);

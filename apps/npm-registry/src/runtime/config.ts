@@ -117,16 +117,10 @@ const registrySettings = Config.all({
   oidcReplayHashSecret: Config.Redacted('OIDC_REPLAY_HASH_SECRET').pipe(Config.option),
   maxPublishBytes: integerOr('MAX_PUBLISH_BYTES', DEFAULT_MAX_PUBLISH_BYTES, 1),
   maxJsonBodyBytes: integerOr('MAX_JSON_BODY_BYTES', DEFAULT_MAX_JSON_BODY_BYTES, 1),
-  maxReadmeBytes: Config.all([
-    optionalString('MAX_README_BYTES'),
-    optionalString('MAX_README_BYTES_IN_D1'),
-  ]).pipe(
-    Config.map(([current, legacy]) =>
+  maxReadmeBytes: optionalString('MAX_README_BYTES').pipe(
+    Config.map((value) =>
       Math.min(
-        parsePositiveInteger(
-          Option.getOrUndefined(Option.orElse(current, () => legacy)),
-          DEFAULT_MAX_README_BYTES,
-        ),
+        parsePositiveInteger(Option.getOrUndefined(value), DEFAULT_MAX_README_BYTES),
         MAX_RETAINED_README_BYTES,
       ),
     ),

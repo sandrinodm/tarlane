@@ -322,9 +322,8 @@ const acceptedHeaderDifferences: ReadonlyMap<string, string> = new Map();
 export const acceptedBodyDifferences: ReadonlyMap<string, string> = new Map([
   [
     '/-/openapi.json',
-    'The recording holds the document the Hono edge generated from its routes; the HttpApi edge ' +
-      'generates its own from the API definition. `openapi/export.spec.ts` pins the new document ' +
-      'and the diff against the old one is in the phase 4 results.',
+    'The document is generated from the API definition and changes with it. ' +
+      '`openapi/export.spec.ts` pins its content.',
   ],
 ]);
 
@@ -410,7 +409,7 @@ type FlowContext = {
 };
 
 /**
- * One step-by-step scenario, replayed against the recording of the Hono edge.
+ * One step-by-step scenario, replayed against its recording.
  */
 export type Flow = (context: FlowContext) => Promise<void>;
 

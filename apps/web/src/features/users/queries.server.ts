@@ -70,7 +70,7 @@ const optionalText = (maxLength: number, label: string) =>
 const UserIdSchema = Schema.Trim.check(Schema.isMinLength(1));
 
 /**
- * The address pattern zod's `.email()` check used, kept so the same addresses are accepted.
+ * Email addresses accepted for dashboard users.
  */
 const EMAIL_PATTERN =
   /^(?:[A-Za-z0-9_'+-]+\.)*[A-Za-z0-9_'+-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;

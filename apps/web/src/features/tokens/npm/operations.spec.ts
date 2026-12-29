@@ -86,8 +86,6 @@ describe('npm token functions', () => {
       data: {
         name: 'CI release',
         description: '',
-        readonly: true,
-        packageTarget: '',
         expiresInDays: null,
       },
     });
@@ -112,7 +110,6 @@ WHERE "audit_logs"."target_id" = ${created.id}`,
       ownerUserId: 'operator-a',
       name: 'CI release',
       readonly: true,
-      packageTarget: null,
       expiresAt: null,
     });
     expect(payload.secret).toBeUndefined();
@@ -123,8 +120,6 @@ WHERE "audit_logs"."target_id" = ${created.id}`,
     const base = {
       name: 'ci',
       description: '',
-      readonly: true,
-      packageTarget: '',
       expiresInDays: null,
     };
     await expect(createToken({ data: { ...base, name: 'n'.repeat(81) } })).rejects.toThrow(
@@ -134,7 +129,7 @@ WHERE "audit_logs"."target_id" = ${created.id}`,
       'Description must be at most 200 characters.',
     );
     await expect(
-      createToken({ data: { ...base, packageTarget: 'a'.repeat(215) } }),
+      createToken({ data: { ...base, scopeType: 'package', scopeTarget: 'a'.repeat(215) } }),
     ).rejects.toThrow('Target must be at most 214 characters.');
   });
 
@@ -262,35 +257,6 @@ WHERE "npm_tokens"."id" = ${created.id}`,
       data: {
         name: 'Registry reader',
         description: '',
-        readonly: true,
-        packageTarget: '',
-        expiresInDays: null,
-      },
-    });
-    const grants = await runSql(
-      Sql.rows(
-        {
-          entity: schema.tokenScopes.fields.entity,
-          action: schema.tokenScopes.fields.action,
-          target: schema.tokenScopes.fields.target,
-        },
-        fixture.db`SELECT "npm_token_scopes"."entity", "npm_token_scopes"."action", "npm_token_scopes"."target"
-FROM "npm_token_scopes"
-WHERE "npm_token_scopes"."token_id" = ${created.id}`,
-      ),
-    );
-    expect(grants).toEqual([{ entity: 'package', action: 'read', target: '*' }]);
-  });
-
-  it('lets explicit all-package scope override legacy package target fields', async () => {
-    const created = await createToken({
-      data: {
-        name: 'Mixed payload token',
-        description: '',
-        permissions: ['read'],
-        scopeType: 'all',
-        scopeTarget: '',
-        packageTarget: 'legacy-package',
         expiresInDays: null,
       },
     });
@@ -419,9 +385,6 @@ WHERE "audit_logs"."target_id" = ${created.id}`,
         data: { name: 'Publisher', permissions: ['read', 'publish'], scopeType: 'all' },
       }),
     ).rejects.toThrow('This action requires an administrator');
-    await expect(createToken({ data: { name: 'Legacy', readonly: false } })).rejects.toThrow(
-      'This action requires an administrator',
-    );
     expect(
       await runSql(
         Sql.readRows(

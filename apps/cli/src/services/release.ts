@@ -204,7 +204,7 @@ const loadVerifiedRelease = Effect.fnUntraced(function* (
       () =>
         new CliOperatorError({
           reason: 'release_integrity_failed',
-          message: `Missing release-manifest.json in "${root}". Run \`pnpm cli:build\` or install @tarlane/cli.`,
+          message: `Missing release-manifest.json in "${root}". Run \`pnpm build\` or install @tarlane/cli.`,
         }),
     ),
   );

@@ -18,7 +18,7 @@ pnpm --filter @tarlane/web test run
 ```
 
 For browser changes, follow the [Chromium setup](../../CONTRIBUTING.md),
-then run `pnpm worker:build-web` and `pnpm test:browser`. The browser suite
+then run `pnpm test:browser`. It builds the dashboard first. The browser suite
 uses a local admin session and disposable D1 data.
 
 ## Follow a request

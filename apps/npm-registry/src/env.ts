@@ -73,11 +73,6 @@ export interface Env {
   MAX_README_BYTES?: string;
 
   /**
-   * Fallback for `MAX_README_BYTES`, read only when that variable is unset.
-   */
-  MAX_README_BYTES_IN_D1?: string;
-
-  /**
    * Controls whether private package misses are hidden or revealed.
    *
    * `hide` supports npm-style security behavior by returning not-found for unauthorized private

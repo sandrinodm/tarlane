@@ -16,6 +16,15 @@ const npmToken = {
   ...issuance,
   name: 'ci',
   description: '',
+  permissions: ['read'],
+  scopeType: 'package',
+  scopeTarget: '@acme/widget',
+};
+const userToken = {
+  ...issuance,
+  userId: 'member-a',
+  name: 'ci',
+  description: '',
   readonly: true,
   packageTarget: '@acme/widget',
 };
@@ -32,15 +41,14 @@ const kinds = [
   {
     kind: 'npm token',
     create: () => createTokenHandler(npmToken),
-    replay: () => createTokenHandler({ ...npmToken, packageTarget: '@acme/other' }),
+    replay: () => createTokenHandler({ ...npmToken, scopeTarget: '@acme/other' }),
     tokens: 'npm_tokens',
     scopes: 'npm_token_scopes',
   },
   {
     kind: 'personal token of another user',
-    create: () => createUserTokenHandler({ ...npmToken, userId: 'member-a' }),
-    replay: () =>
-      createUserTokenHandler({ ...npmToken, userId: 'member-a', packageTarget: '@acme/other' }),
+    create: () => createUserTokenHandler(userToken),
+    replay: () => createUserTokenHandler({ ...userToken, packageTarget: '@acme/other' }),
     tokens: 'npm_tokens',
     scopes: 'npm_token_scopes',
   },
@@ -105,7 +113,7 @@ describe('credential issuance', () => {
     'rejects %j as the package of a personal token',
     async (packageTarget) => {
       await expect(
-        runTest(createUserTokenHandler({ ...npmToken, userId: 'member-a', packageTarget }), {
+        runTest(createUserTokenHandler({ ...userToken, packageTarget }), {
           db: fixture.db,
           user: testAdmin,
         }),
