@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # These packages must stay on matching versions (see pnpm-workspace.yaml).
+      effect:
+        patterns:
+          - effect
+          - '@effect/*'
+          - alchemy
+          - '@alchemy.run/*'
+      vite:
+        patterns:
+          - vite
+          - vite-plus
+          - vitest
+          - '@vitest/*'
+          - '@voidzero-dev/*'
+      cloudflare:
+        patterns:
+          - wrangler
+          - miniflare
+          - workerd
+          - '@cloudflare/*'
+      development:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

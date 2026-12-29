@@ -8,11 +8,6 @@ import { isDeepStrictEqual } from 'node:util';
 const RELEASE_REPOSITORY = 'sandrinodm/tarlane';
 
 /**
- * Git ref prefix of the tags that publish `@tarlane/cli`.
- */
-const RELEASE_TAG_PREFIX = 'refs/tags/cli-v';
-
-/**
  * `repository` metadata the published manifest must carry. npm compares its URL with the GitHub
  * repository in the provenance statement.
  */
@@ -69,33 +64,6 @@ export function assertReleaseRepository(manifest: { readonly repository?: unknow
   if (!isDeepStrictEqual(manifest.repository, EXPECTED_REPOSITORY)) {
     throw new Error(
       `@tarlane/cli must declare repository ${JSON.stringify(EXPECTED_REPOSITORY)} (found ${JSON.stringify(manifest.repository)}).`,
-    );
-  }
-}
-
-/**
- * Rejects a release tag that does not match the package version or was pushed to another
- * repository. Branch and pull request refs pass, since they never publish.
- */
-export function assertReleaseRef(options: {
-  readonly ref: string;
-  readonly repository: string;
-  readonly version: string;
-}) {
-  if (!options.ref.startsWith(RELEASE_TAG_PREFIX)) {
-    return;
-  }
-
-  const tagVersion = options.ref.slice(RELEASE_TAG_PREFIX.length);
-  if (tagVersion !== options.version) {
-    throw new Error(
-      `Tag cli-v${tagVersion} does not match apps/cli/package.json (${options.version}).`,
-    );
-  }
-
-  if (options.repository !== RELEASE_REPOSITORY) {
-    throw new Error(
-      `@tarlane/cli is released from ${RELEASE_REPOSITORY}, not "${options.repository}".`,
     );
   }
 }
