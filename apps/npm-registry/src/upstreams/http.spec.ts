@@ -695,10 +695,15 @@ describe('BoundedTextBuffer', () => {
   it('coalesces half a MiB of single-byte appends into a bounded number of capped buffers', () => {
     const text = ' '.repeat(512 * 1024) + '{}';
     const { buffer, capacities } = recordedBuffer(MiB);
+    // One assertion for all appends: half a million of them can take longer than the test may.
+    let refused = 0;
     for (const byte of new TextEncoder().encode(text)) {
-      expect(buffer.append(Uint8Array.of(byte))).toBe(true);
+      if (!buffer.append(Uint8Array.of(byte))) {
+        refused += 1;
+      }
     }
 
+    expect(refused).toBe(0);
     expect(buffer.text()).toBe(text);
     expect(capacities.length).toBeGreaterThan(0);
     expect(capacities.length).toBeLessThanOrEqual(12);
