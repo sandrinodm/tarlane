@@ -14,14 +14,15 @@ const MASKED_PREFIX_LENGTH = 6;
 const MASKED_SUFFIX_LENGTH = 4;
 
 /**
- * Matches a `Bearer` Authorization header and captures the token after the scheme.
+ * Matches a `Bearer` Authorization header and captures the token after the scheme. The capture
+ * starts at a non-space, so a long run of spaces cannot make the match backtrack.
  */
-const BEARER_HEADER_PATTERN = /^Bearer\s+(.+)$/i;
+const BEARER_HEADER_PATTERN = /^Bearer\s+(\S.*)$/i;
 
 /**
  * Matches a `Basic` Authorization header and captures the encoded credentials after the scheme.
  */
-const BASIC_HEADER_PATTERN = /^Basic\s+(.+)$/i;
+const BASIC_HEADER_PATTERN = /^Basic\s+(\S.*)$/i;
 
 /**
  * Random bytes in a generated token secret, before base64url encoding. Shared with
