@@ -8,7 +8,7 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
@@ -213,20 +213,20 @@ function verifyNpmReadsTarball({ tarballPath, workDir, emptyHome, sourceVersion 
 }
 
 /**
- * Reads the directory given with `--pack-destination`, where the verified tarball is copied.
+ * Reads the path given with `--tarball`, an already packed `@tarlane/cli` to check.
  */
-function readPackDestination() {
-  const index = process.argv.indexOf('--pack-destination');
+function readTarball() {
+  const index = process.argv.indexOf('--tarball');
   if (index === -1) {
     return undefined;
   }
 
-  const destination = process.argv[index + 1];
-  if (destination === undefined || destination.startsWith('--')) {
-    throw new Error('--pack-destination requires a directory.');
+  const tarball = process.argv[index + 1];
+  if (tarball === undefined || tarball.startsWith('--') || !existsSync(tarball)) {
+    throw new Error('--tarball requires the path of an existing file.');
   }
 
-  return resolve(destination);
+  return resolve(tarball);
 }
 
 /**
@@ -250,22 +250,14 @@ function preparePackage() {
 }
 
 /**
- * End-to-end offline packaging, tarball audit, unrelated-cwd CLI smoke, real in-memory stack
- * evaluation, 3-Worker local boot check, and optional real clean npm install check. Copies the
- * tarball to `packDestination` only after every check has passed.
+ * Packs the built package, or copies the given tarball, into `packOutDir`.
  */
-async function checkPackage(workDir, packDestination) {
-  const verifyNpmInstall =
-    process.argv.includes('--npm-install') || process.env.TARLANE_CLI_VERIFY_NPM_INSTALL === '1';
-  const sourceVersion = loadJson(join(repo, 'apps/cli/package.json')).version;
-  const packOutDir = join(workDir, 'tarballs');
-  const unpackRoot = join(workDir, 'unpacked');
-  const unrelatedCwd = join(workDir, 'unrelated-cwd');
-  const emptyHome = join(workDir, 'empty-home');
-  mkdirSync(packOutDir, { recursive: true });
-  mkdirSync(unpackRoot, { recursive: true });
-  mkdirSync(unrelatedCwd, { recursive: true });
-  mkdirSync(emptyHome, { recursive: true });
+function prepareTarball(givenTarball, packOutDir) {
+  if (givenTarball !== undefined) {
+    const copy = join(packOutDir, basename(givenTarball));
+    copyFileSync(givenTarball, copy);
+    return copy;
+  }
 
   runChecked({
     command: 'pnpm',
@@ -278,7 +270,28 @@ async function checkPackage(workDir, packDestination) {
     throw new Error(`Expected 1 packed tarball, found ${tarballs.length}.`);
   }
 
-  const tarballPath = join(packOutDir, tarballs[0]);
+  return join(packOutDir, tarballs[0]);
+}
+
+/**
+ * End-to-end offline packaging, tarball audit, unrelated-cwd CLI smoke, real in-memory stack
+ * evaluation, 3-Worker local boot check, and optional real clean npm install check. Checks
+ * `givenTarball` when there is one, so a release tests the exact file it publishes.
+ */
+async function checkPackage(workDir, givenTarball) {
+  const verifyNpmInstall =
+    process.argv.includes('--npm-install') || process.env.TARLANE_CLI_VERIFY_NPM_INSTALL === '1';
+  const sourceVersion = loadJson(join(repo, 'apps/cli/package.json')).version;
+  const packOutDir = join(workDir, 'tarballs');
+  const unpackRoot = join(workDir, 'unpacked');
+  const unrelatedCwd = join(workDir, 'unrelated-cwd');
+  const emptyHome = join(workDir, 'empty-home');
+  mkdirSync(packOutDir, { recursive: true });
+  mkdirSync(unpackRoot, { recursive: true });
+  mkdirSync(unrelatedCwd, { recursive: true });
+  mkdirSync(emptyHome, { recursive: true });
+
+  const tarballPath = prepareTarball(givenTarball, packOutDir);
   runChecked({
     command: 'tar',
     args: ['-xzf', tarballPath, '-C', unpackRoot],
@@ -288,7 +301,7 @@ async function checkPackage(workDir, packDestination) {
   const unpackedDir = join(unpackRoot, 'package');
   const packedPkg = auditUnpackedTarball(unpackedDir, sourceVersion);
   linkDeclaredRuntimeDependencies(unpackedDir, packedPkg.dependencies);
-  process.stdout.write(`PASS tarball audit (${tarballs[0]}, version ${sourceVersion})\n`);
+  process.stdout.write(`PASS tarball audit (${basename(tarballPath)}, version ${sourceVersion})\n`);
   verifyNpmReadsTarball({ tarballPath, workDir, emptyHome, sourceVersion });
 
   verifyPackagedBinaryCli({
@@ -309,16 +322,14 @@ async function checkPackage(workDir, packDestination) {
 
   await throwIfInterrupted();
   process.stdout.write('ALL packaged @tarlane/cli checks passed.\n');
-  if (packDestination !== undefined) {
-    mkdirSync(packDestination, { recursive: true });
-    copyFileSync(tarballPath, join(packDestination, tarballs[0]));
-    process.stdout.write(`Copied the verified tarball to ${packDestination}\n`);
-  }
 }
 
 /**
- * Directory for the verified tarball, read first so a wrong flag fails before the build.
+ * Tarball to check, read first so a wrong path fails before the build.
  */
-const packDestination = readPackDestination();
-preparePackage();
-await withWorkDir('tarlane-cli-check-', (workDir) => checkPackage(workDir, packDestination));
+const givenTarball = readTarball();
+if (givenTarball === undefined) {
+  preparePackage();
+}
+
+await withWorkDir('tarlane-cli-check-', (workDir) => checkPackage(workDir, givenTarball));

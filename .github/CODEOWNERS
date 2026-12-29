@@ -1,0 +1,3 @@
+# Every change needs the maintainer's review, including the workflows and scripts that build and
+# publish the package. The ruleset for main requires this review.
+* @sandrinodm
