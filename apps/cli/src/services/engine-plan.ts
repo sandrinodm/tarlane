@@ -36,12 +36,17 @@ interface NativeBindingEntryLike {
  */
 interface NativePlanNodeLike {
   /**
+   * Planned node action (`create`, `update`, `replace`, `delete`, `noop`).
+   */
+  readonly action?: string | undefined;
+
+  /**
    * Attached resource bindings on the planned node.
    */
   readonly bindings?: ReadonlyArray<NativeBindingEntryLike> | undefined;
 
   /**
-   * Desired resource input properties.
+   * Desired resource input properties. Alchemy leaves them out of a `noop` node.
    */
   readonly props?: unknown;
 
@@ -200,9 +205,14 @@ function collectBindingNodeChanges(nativeNode: NativePlanNodeLike, changed: Set<
 
 /**
  * Collects critical binding identity changes between a native node's `state.props.env` and
- * `props.env`.
+ * `props.env`. A `noop` node has no `props` to compare: Alchemy found its inputs unchanged, and
+ * {@link collectBindingNodeChanges} still reads the binding actions it reports.
  */
 function collectEnvPropChanges(nativeNode: NativePlanNodeLike, changed: Set<string>): void {
+  if (nativeNode.action === 'noop') {
+    return;
+  }
+
   const oldProps = nativeNode.state?.props;
   if (oldProps === undefined) {
     return;
