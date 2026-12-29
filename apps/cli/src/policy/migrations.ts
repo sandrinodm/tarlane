@@ -9,6 +9,7 @@ import type {
 import type { VersionTransition } from './semver.ts';
 
 import { CliOperatorError } from '../errors.ts';
+import { KNOWN_BREAKING_MIGRATIONS } from './breaking-migrations.ts';
 import { compareSemVer } from './semver.ts';
 
 /**
@@ -160,16 +161,6 @@ const FORWARD_REPAIR_GUIDANCE =
   'export, (3) understand that rewinding D1 loses all intervening writes since the bookmark, ' +
   'and (4) reconcile orphaned or missing R2 blobs and scheduled maintenance jobs before ' +
   're-enabling traffic.';
-
-/**
- * Historical Tarlane D1 migrations that drop or rebuild tables and are unsafe for older Workers.
- */
-export const KNOWN_BREAKING_MIGRATIONS: ReadonlySet<string> = new Set([
-  '20261004120000_npm_registry_compat.sql',
-  '20261027100000_oidc_login_providers.sql',
-  '20261028100000_workloads.sql',
-  '20261111100000_docker_review_fixes.sql',
-]);
 
 /**
  * Determines the migration risk classification from pending and breaking migration counts.

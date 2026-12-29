@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.mjs", "examples/docker-image/src/server.js"]
+    },
+    "apps/cli": {
+      "entry": ["alchemy.dev.ts"]
+    },
+    "apps/web": {
+      "ignoreDependencies": ["vite"]
+    },
+    "apps/docker-registry": {
+      "entry": ["src/index.ts"],
+      "vitest": { "config": ["vitest.config.ts", "vitest.e2e.config.ts"] }
+    },
+    "apps/npm-registry": {
+      "entry": ["src/index.ts"]
+    },
+    "packages/ts-config": {
+      "entry": ["check-input.ts"],
+      "ignoreDependencies": ["@cloudflare/vitest-plugin"],
+      "ignoreUnresolved": ["vitest"]
+    }
+  },
+  "ignoreIssues": {
+    "packages/ts-config/tsconfig.base.json": ["unlisted"]
+  }
+}

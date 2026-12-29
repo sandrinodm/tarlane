@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@tarlane/ts-config/node",
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/workers-types"],
+    "tsBuildInfoFile": "./node_modules/.cache/typescript/tools.tsbuildinfo"
+  },
+  "include": ["vite.config.ts", "scripts/**/*.ts"]
+}

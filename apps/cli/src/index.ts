@@ -50,8 +50,8 @@ export {
   analyzeMigrationUpgrade,
   evaluateRollbackCompatibility,
   evaluateUpgradeEligibility,
-  KNOWN_BREAKING_MIGRATIONS,
 } from './policy/migrations.ts';
+export { KNOWN_BREAKING_MIGRATIONS } from './policy/breaking-migrations.ts';
 export {
   assertSafePlan,
   CRITICAL_DATA_BINDINGS,

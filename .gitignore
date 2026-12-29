@@ -1,0 +1,48 @@
+# Dependencies and package archives
+node_modules/
+.pnpm-store/
+.npm/
+*.tgz
+
+# Local environment and Worker secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Logs and Node.js diagnostics
+logs/
+*.log
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+pids/
+*.pid
+*.pid.lock
+*.seed
+.node_repl_history
+
+# Build output and caches
+dist/
+.cache/
+*.tsbuildinfo
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+.vite/
+
+# Test and conformance reports
+coverage/
+*.lcov
+.nyc_output/
+conformance-report/
+
+# Alchemy and Wrangler local state
+.alchemy/
+.wrangler/
+
+# Generated Vite+ Git dispatcher
+.vite-hooks/_/
+
+# Local workspace files
+.worktrees/
+.vscode-test/
+.DS_Store

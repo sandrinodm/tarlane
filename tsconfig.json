@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.tools.json"
+    },
+    {
+      "path": "./apps/cli"
+    },
+    {
+      "path": "./apps/docker-registry"
+    },
+    {
+      "path": "./apps/docker-registry/tsconfig.node.json"
+    },
+    {
+      "path": "./apps/npm-registry"
+    },
+    {
+      "path": "./apps/web"
+    },
+    {
+      "path": "./apps/web/tsconfig.node.json"
+    },
+    {
+      "path": "./packages/credentials"
+    },
+    {
+      "path": "./packages/crypto"
+    },
+    {
+      "path": "./packages/db"
+    },
+    {
+      "path": "./packages/logger"
+    },
+    {
+      "path": "./packages/net"
+    },
+    {
+      "path": "./packages/npm"
+    },
+    {
+      "path": "./packages/oci"
+    },
+    {
+      "path": "./packages/storage"
+    },
+    {
+      "path": "./packages/trusted-publishing"
+    },
+    {
+      "path": "./packages/workers"
+    }
+  ]
+}
