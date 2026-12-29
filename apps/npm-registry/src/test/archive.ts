@@ -11,6 +11,16 @@ const TAR_BLOCK_BYTES = 512;
 const TAR_END_OF_ARCHIVE_BYTES = 1024;
 
 /**
+ * Byte offset of the gzip header field that names the operating system.
+ */
+const GZIP_OS_OFFSET = 9;
+
+/**
+ * Operating system written to every archive: macOS, where `fixtures/*.json` were recorded.
+ */
+const GZIP_OS = 0x13;
+
+/**
  * Byte offset of the file name field in a ustar header.
  */
 const TAR_NAME_OFFSET = 0;
@@ -97,6 +107,9 @@ function tarHeader(path: string, size: number): Uint8Array {
 
 /**
  * Builds a gzipped npm tarball (`package/` prefix) from file contents.
+ *
+ * Zlib records the operating system it runs on. The recorded digests and ETags cover the whole
+ * file, so that byte is fixed to give every platform the same archive.
  */
 export function fixtureArchive(
   files: Record<string, string>,
@@ -117,7 +130,9 @@ export function fixtureArchive(
     offset += block.byteLength;
   }
 
-  return new Uint8Array(gzipSync(tar, level === undefined ? {} : { level }));
+  const archive = new Uint8Array(gzipSync(tar, level === undefined ? {} : { level }));
+  archive[GZIP_OS_OFFSET] = GZIP_OS;
+  return archive;
 }
 
 /**
