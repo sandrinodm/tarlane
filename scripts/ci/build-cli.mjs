@@ -198,6 +198,17 @@ function copyWithoutMaps(srcDir, destDir) {
 }
 
 /**
+ * Makes the checkout path in bundler comments relative, so the package doesn't depend on where it
+ * was built. Runs before the release manifest hashes the files.
+ */
+function stripCheckoutPath(dir) {
+  for (const rel of listFiles(dir).filter((name) => name.endsWith('.js'))) {
+    const file = join(dir, rel);
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll(`${repo}/`, ''));
+  }
+}
+
+/**
  * Extracts a concise one-line summary from the leading SQL comment of a migration file.
  */
 function summarizeMigration(sqlPath, name) {
@@ -378,6 +389,7 @@ async function main() {
     outFile: dockerOut,
   });
   copyWithoutMaps(webServerSrc, webServerOutDir);
+  stripCheckoutPath(webServerOutDir);
   copyWithoutMaps(webClientSrc, webClientOutDir);
 
   const migrationEntries = stageMigrations(join(packageDir, 'artifacts/migrations'));
