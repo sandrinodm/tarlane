@@ -1,0 +1,148 @@
+name: CLI Package & Release
+
+# Builds, audits, verifies clean npm install + stack evaluation, and locally boots the portable
+# @tarlane/cli package without production credentials on pull requests, manual dispatch (never
+# publishes), and release tags. Publishes ONLY on `cli-v*` tags pushed to sandrinodm/tarlane, inside
+# the protected `npm-release` environment using npm OIDC trusted publishing.
+on:
+  pull_request:
+    # The package bundles the three Workers, shared packages and their dependencies.
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'scripts/ci/**'
+      - 'LICENSE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig*.json'
+      - 'vite.config.ts'
+      - '.github/workflows/cli-release.yml'
+  push:
+    tags:
+      - 'cli-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cli-release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/cli-v') }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    # Release tags also run the full suite, which has 30 minutes of its own in ci.yml.
+    timeout-minutes: 55
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      # The full history includes origin/main, which the release tag is compared with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require the release tag to point at a commit on main
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "$GITHUB_REF_NAME must point at a commit that is on main." >&2
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify release tag, version and repository alignment
+        run: |
+          node --input-type=module - <<'EOF'
+          import { readFileSync } from 'node:fs';
+
+          import { assertReleaseRef, assertReleaseRepository } from './scripts/ci/cli-release.ts';
+
+          const pkg = JSON.parse(readFileSync('apps/cli/package.json', 'utf8'));
+          assertReleaseRepository(pkg);
+          assertReleaseRef({
+            ref: process.env.GITHUB_REF ?? '',
+            repository: process.env.GITHUB_REPOSITORY ?? '',
+            version: pkg.version,
+          });
+          console.log(`Verified @tarlane/cli release metadata: ${pkg.version}`);
+          EOF
+
+      - name: Verify the workspace before a release
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: pnpm verify
+
+      - name: Run every test before a release
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: pnpm test
+
+      # Pull requests get the full suite from ci.yml.
+      - name: Run CLI and release tests
+        if: ${{ !startsWith(github.ref, 'refs/tags/cli-v') }}
+        run: |
+          pnpm --filter @tarlane/cli test
+          pnpm test:release
+
+      - name: Build portable CLI artifact
+        run: pnpm build
+
+      # Copies the tarball to dist-release only after every check passes, so the uploaded file is the
+      # one that was verified.
+      - name: Verify unpacked tarball, stack evaluation, clean npm install, and local 3-Worker boot
+        run: pnpm cli:check -- --no-build --npm-install --pack-destination dist-release
+
+      - name: Upload verified tarball
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: tarlane-cli-tarball
+          path: dist-release/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build-and-verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/cli-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Download verified tarball
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: tarlane-cli-tarball
+          path: dist-release
+
+      - name: Publish verified tarball with npm OIDC provenance
+        run: |
+          # Keep the leading ./: npm reads a bare dir/file.tgz as a GitHub owner/repo shorthand.
+          shopt -s nullglob
+          tarballs=(./dist-release/*.tgz)
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "Expected 1 verified tarball, found ${#tarballs[@]}." >&2
+            exit 1
+          fi
+          npm publish "${tarballs[0]}" --provenance --access public

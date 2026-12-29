@@ -1,0 +1,125 @@
+name: CI
+
+# Format, lint, type, test, audit and build checks for every package.
+# Actions are pinned to commit SHAs so a moved tag cannot change what runs here.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      migrations_base:
+        description: Baseline commit SHA for D1 migration immutability checks
+        required: false
+        default: HEAD~1
+        type: string
+
+permissions:
+  contents: read
+
+# Give each main push/dispatch its own group so GitHub never replaces a pending main run before it
+# validates migration immutability; supersede stale runs on pull requests.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies
+        run: pnpm audit --audit-level high
+
+      # Wrangler applies each migration once, so a deployed file must never change and a new one must
+      # sort after it.
+      - name: Check that existing D1 migrations are unchanged
+        env:
+          BASE: ${{ inputs.migrations_base || github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
+        run: |
+          export LC_ALL=C
+          dir=packages/db/src/migrations
+          if [[ "$BASE" =~ ^0+$ ]]; then
+            echo 'First push: there are no earlier migrations to compare with.'
+            exit 0
+          fi
+          # A force push can leave the previous commit out of the checkout.
+          git rev-parse --quiet --verify --end-of-options "$BASE^{commit}" >/dev/null ||
+            git fetch --no-tags --depth=1 --end-of-options origin "$BASE"
+
+          changed=$(git diff --no-renames --name-only --diff-filter=a --end-of-options "$BASE" HEAD -- "$dir")
+          if [[ -n "$changed" ]]; then
+            printf 'Add a new migration instead of changing an existing one:\n%s\n' "$changed" >&2
+            exit 1
+          fi
+
+          latest=$(git ls-tree --name-only --end-of-options "$BASE" "$dir/" | sort | tail -n 1)
+          added=$(git diff --no-renames --name-only --diff-filter=A --end-of-options "$BASE" HEAD -- "$dir" | sort | sed -n 1p)
+          if [[ -n "$added" && ! "$added" > "$latest" ]]; then
+            echo "$added must sort after $latest." >&2
+            exit 1
+          fi
+
+      - name: Check formatting, lint, types and unused code
+        run: pnpm verify
+
+      - name: Run tests
+        run: pnpm test
+
+  # Starts each Worker once under `wrangler dev --local`. The Vitest Workers pool does not enforce workerd's
+  # global-scope rules and does not run the deployed bundle, so a Worker that cannot boot passes every test.
+  # Local D1 and R2 state and placeholder variables only: no secrets, no deploys, no cloud resources.
+  workers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Bundles the registry Workers and the CLI, and builds the dashboard the way Alchemy does on deploy.
+      # The browser and boot checks below reuse that dashboard build.
+      - name: Build the Workers and the portable CLI
+        run: pnpm build
+
+      - name: Install Chromium for dashboard checks
+        run: pnpm exec playwright install --with-deps chromium --only-shell
+
+      - name: Check dashboard interactions and JavaScript budgets
+        run: pnpm test:browser --no-build
+
+      - name: Boot the Workers
+        run: pnpm worker:check --no-build
