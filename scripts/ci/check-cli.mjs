@@ -113,10 +113,23 @@ function assertNoForbiddenFiles(unpackedDir) {
 }
 
 /**
+ * Rejects files that name the checkout they were built in.
+ */
+function assertNoCheckoutPath(unpackedDir) {
+  const leaking = listFiles(unpackedDir).filter((name) =>
+    readFileSync(join(unpackedDir, name)).includes(repo),
+  );
+  if (leaking.length > 0) {
+    throw new Error(`Packed files contain the build path ${repo}: ${leaking.join(', ')}`);
+  }
+}
+
+/**
  * Audits the unpacked tarball's files, `package.json`, shebang, and dependency rules.
  */
 function auditUnpackedTarball(unpackedDir, expectedVersion) {
   assertNoForbiddenFiles(unpackedDir);
+  assertNoCheckoutPath(unpackedDir);
 
   const pkg = loadJson(join(unpackedDir, 'package.json'));
   if (pkg.name !== '@tarlane/cli' || pkg.version !== expectedVersion) {
