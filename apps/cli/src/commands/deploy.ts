@@ -22,7 +22,6 @@ import { ReleaseLoader } from '../services/release.ts';
 import {
   assertDeployableStageState,
   collectDeployOptionalSecrets,
-  ensureStateStoreBootstrapped,
   loadDeployConfigInput,
   preflightExistingDeploy,
   printDeployGuidance,
@@ -40,6 +39,7 @@ import {
   formatDoctorMarker,
   printLoginSetupSteps,
 } from './shared.ts';
+import { ensureStateStoreBootstrapped, inspectStageForChange } from './state-store-setup.ts';
 
 /**
  * Options for the `tarlane deploy` command.
@@ -306,7 +306,6 @@ export const runDeploy = Effect.fn('Cli.runDeploy')(function* (
   const console = yield* OperatorConsole;
   const releaseLoader = yield* ReleaseLoader;
   const auth = yield* CloudflareAuth;
-  const engine = yield* DeploymentEngine;
   const interactive = !options.nonInteractive && (yield* console.isInteractive);
 
   const { configInput, stage, requestedAccountId, requestedProfile } = yield* loadDeployConfigInput(
@@ -327,7 +326,7 @@ export const runDeploy = Effect.fn('Cli.runDeploy')(function* (
     `Tarlane Deploy — release ${release.manifest.releaseVersion} | stage "${stage}" | account ${target.accountId}`,
   );
 
-  const inspected = yield* engine.inspectStage({ target, stage });
+  const inspected = yield* inspectStageForChange({ ...options, target, stage, interactive });
   const { existingRecord, isExisting, expectedFingerprint, migrationEvidence } =
     yield* assertDeployableStageState(stage, inspected, Boolean(options.resume));
   if (existingRecord !== undefined) {

@@ -127,7 +127,7 @@ npx @tarlane/cli@latest deploy --non-interactive --config tarlane.prod.json --dr
 npx @tarlane/cli@latest deploy --non-interactive --config tarlane.prod.json --yes
 ```
 
-`--yes` approves the plan and, on a new account, the creation of Alchemy's state store.
+`--yes` approves the plan and, on a new account, the creation of the state store.
 Without a terminal, applying stops unless you pass it. It never overrides a safety check.
 
 Example non-secret `--config tarlane.prod.json` file (supply secrets such as
@@ -164,7 +164,12 @@ If a first install or an upgrade stops partway, follow
 [Recover a failed first install](apps/cli/README.md#recover-a-failed-first-install) or
 [Reconcile D1 migration history](apps/cli/README.md#reconcile-d1-migration-history).
 
-Because Alchemy's HTTP state store does not provide an atomic remote stage lock,
+Tarlane saves the state of every stage in its own Worker, `tarlane-state-store`, separate from the
+`alchemy-state-store` that other Alchemy projects in the account may use. When a new CLI release
+needs a newer store, `deploy` and `upgrade` ask before they update it. Older CLI releases can't use
+the updated store, and that includes rolling back with one.
+
+Because the state store does not provide an atomic remote stage lock,
 serialize `deploy`, `configure`, `upgrade`, and `rollback` runs per stage; the CLI
 rechecks remote state immediately before apply and aborts if concurrent changes are
 detected.
@@ -240,8 +245,8 @@ on the stage.
 | `npx @tarlane/cli@<version> rollback --record <file>`          | Roll back to a prior compatible release after verifying account, stage, storage IDs, and schema compatibility                                                  |
 | `tarlane destroy --stage <stage> [--dry-run]`                  | Permanently delete a stage, including one whose first install failed                                                                                           |
 
-`status` and `doctor` are strictly read-only and never bootstrap or upgrade
-Alchemy's Cloudflare state store. `doctor` verifies D1/R2 existence, live Worker
+`status` and `doctor` are strictly read-only and never create or update
+the state store. `doctor` verifies D1/R2 existence, live Worker
 `/settings` bindings (`DB`, `BUCKET`, generated secrets, and required secrets),
 and unauthenticated `/login`, `/-/ping`, and `/v2/` endpoint contracts without
 sending admin credentials; passing checks do not prove an authenticated sign-in,

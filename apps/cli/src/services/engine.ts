@@ -12,13 +12,14 @@ import type { PlanAndDestroyParams, PlanAndDestroyResult } from './engine-destro
 import type { StageInspectionResult } from './engine-state.ts';
 import type { TestDeploymentEngineOptions } from './engine-test.ts';
 import type { LoadedRelease } from './release.ts';
+import type { StateStoreStatus } from './state-store.ts';
 
 import { CliOperatorError, inspectErrorCause } from '../errors.ts';
 import { buildIsolatedEnvMap } from '../policy/settings.ts';
-import { createTarlaneStack } from '../stack/stack.ts';
+import { createTarlaneStack, TARLANE_STATE_STORE } from '../stack/stack.ts';
 import { makeAlchemyDir } from './alchemy-dir.ts';
 import { livePlanAndDestroy } from './engine-destroy.ts';
-import { liveStateStoreWorkerExists, summarizeStackPlan } from './engine-plan.ts';
+import { summarizeStackPlan } from './engine-plan.ts';
 import { makeIsolatedAlchemistLayer, makePinnedConfigLayer } from './engine-runtime.ts';
 import {
   ABSENT_STAGE_FINGERPRINT,
@@ -30,8 +31,8 @@ import {
   readStageStateFromStore,
 } from './engine-state.ts';
 import { createTestDeploymentEngine } from './engine-test.ts';
+import { assertUsableStateStore, liveReadStateStore, tarlaneStateStore } from './state-store.ts';
 
-export { liveStateStoreWorkerExists } from './engine-plan.ts';
 export { ABSENT_STAGE_FINGERPRINT, classifyPersistedStageState } from './engine-state.ts';
 export type { StageInspectionResult } from './engine-state.ts';
 
@@ -95,7 +96,7 @@ export interface PlanAndApplyParams<R = never> {
  */
 export interface DeploymentEngineShape {
   /**
-   * Inspects remote stage state strictly read-only without bootstrapping Alchemy's state store.
+   * Inspects remote stage state strictly read-only without creating or updating the state store.
    */
   readonly inspectStage: (params: {
     readonly target: ResolvedCloudflareTarget;
@@ -103,8 +104,15 @@ export interface DeploymentEngineShape {
   }) => Effect.Effect<StageInspectionResult, CliOperatorError>;
 
   /**
-   * Bootstraps Alchemy's Cloudflare state store after explicit operator disclosure and
-   * confirmation.
+   * Reads whether the account has Tarlane's state store and whether this CLI can use it.
+   */
+  readonly readStateStore: (params: {
+    readonly target: ResolvedCloudflareTarget;
+  }) => Effect.Effect<StateStoreStatus, CliOperatorError>;
+
+  /**
+   * Creates Tarlane's Cloudflare state store, or updates an outdated one, after explicit operator
+   * disclosure and confirmation.
    */
   readonly bootstrapStateStore: (params: {
     readonly target: ResolvedCloudflareTarget;
@@ -191,16 +199,16 @@ interface AlchemistPlanInput {
 }
 
 /**
- * Reads persisted Alchemy state for one stage directly from `Cloudflare.state({ accountId })` with
- * isolated pinned config (`CI='true'`, `updateStateStore: false`).
+ * Reads persisted Alchemy state for one stage directly from Tarlane's state store with isolated
+ * pinned config (`CI='true'`, `updateStateStore: false`).
  */
 const liveInspectStage = Effect.fn('DeploymentEngine.liveInspectStage')(function* (
   client: HttpClient.HttpClient,
   target: ResolvedCloudflareTarget,
   stage: string,
 ): Effect.fn.Return<StageInspectionResult, CliOperatorError> {
-  const exists = yield* liveStateStoreWorkerExists(client, target);
-  if (!exists) {
+  const stateStore = yield* liveReadStateStore(client, target);
+  if (stateStore.kind === 'absent') {
     return {
       kind: 'not_installed',
       stateStoreExists: false,
@@ -208,10 +216,11 @@ const liveInspectStage = Effect.fn('DeploymentEngine.liveInspectStage')(function
     } as const;
   }
 
+  yield* assertUsableStateStore(stateStore);
   const providerEnv = yield* target.getCloudflareProviderEnv;
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const stateLayer = Cloudflare.state({ accountId: target.accountId }).pipe(
+      const stateLayer = tarlaneStateStore(target.accountId).pipe(
         Layer.provide(makeIsolatedAlchemistLayer(providerEnv, yield* makeAlchemyDir)),
       );
       const ctx = yield* Layer.build(stateLayer);
@@ -262,6 +271,7 @@ const liveBootstrapStateStore = Effect.fn('DeploymentEngine.liveBootstrapStateSt
       const ctx = yield* Layer.build(bootstrapLayer);
       yield* Cloudflare.bootstrap({
         accountId: target.accountId,
+        workerName: TARLANE_STATE_STORE,
         profile: target.profileName ?? 'default',
       }).pipe(Effect.provideContext(ctx));
     }),
@@ -385,9 +395,7 @@ const livePlanAndApply = Effect.fn('DeploymentEngine.livePlanAndApply')(function
       const stack = createTarlaneStack({
         target: params.release.target,
         providers: Cloudflare.providers().pipe(Layer.provide(cloudConfigLayer)),
-        state: Cloudflare.state({ accountId: params.target.accountId }).pipe(
-          Layer.provide(cloudConfigLayer),
-        ),
+        state: tarlaneStateStore(params.target.accountId).pipe(Layer.provide(cloudConfigLayer)),
         isolatedEnv: workerEnvMap,
       });
       const planInput: AlchemistPlanInput = {
@@ -453,6 +461,7 @@ export class DeploymentEngine extends Context.Service<DeploymentEngine, Deployme
       );
       return {
         inspectStage: ({ target, stage }) => liveInspectStage(client, target, stage),
+        readStateStore: ({ target }) => liveReadStateStore(client, target),
         bootstrapStateStore: ({ target }) => liveBootstrapStateStore(target),
         planAndApply: (params) => livePlanAndApply(params),
         planAndDestroy: (params) => livePlanAndDestroy(params),

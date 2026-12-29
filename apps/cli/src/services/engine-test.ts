@@ -10,11 +10,13 @@ import type {
   PlanAndApplyResult,
   TestDeploymentEngineController,
 } from './engine.ts';
+import type { StateStoreStatus } from './state-store.ts';
 
 import { CliOperatorError } from '../errors.ts';
 import { DEPLOYMENT_RECORD_SCHEMA_VERSION } from '../schemas.ts';
 import { TARLANE_LOGICAL_IDS, TARLANE_STACK_NAME } from '../stack/stack.ts';
 import { ABSENT_STAGE_FINGERPRINT } from './engine-state.ts';
+import { assertUsableStateStore } from './state-store.ts';
 
 /**
  * Options configuring the deterministic `DeploymentEngine` test double.
@@ -26,9 +28,14 @@ export interface TestDeploymentEngineOptions {
   readonly initialStages?: Readonly<Record<string, StageInspectionResult>> | undefined;
 
   /**
-   * Whether the account's Alchemy state store exists before bootstrap.
+   * Whether the account's state store exists before bootstrap.
    */
   readonly stateStoreExists?: boolean | undefined;
+
+  /**
+   * Status of an existing state store before it is updated; `current` when omitted.
+   */
+  readonly stateStore?: StateStoreStatus | undefined;
 
   /**
    * Optional callback replacing the default simulated plan.
@@ -346,7 +353,10 @@ export function createTestDeploymentEngine<S>(
   const stages = new Map<string, StageInspectionResult>(
     Object.entries(options.initialStages ?? {}),
   );
-  let stateStoreExists = options.stateStoreExists ?? true;
+  let stateStore: StateStoreStatus =
+    options.stateStoreExists === false
+      ? { kind: 'absent' }
+      : (options.stateStore ?? { kind: 'current' });
   const appliedRuns: TestDeploymentEngineController['appliedRuns'] = [];
   const destroyedStages: Array<string> = [];
   const bootstrapCalls: Array<string> = [];
@@ -354,28 +364,24 @@ export function createTestDeploymentEngine<S>(
 
   const layer = Layer.succeed(service, {
     inspectStage: ({ stage }) =>
-      Effect.sync(() => {
-        if (!stateStoreExists) {
-          return {
-            kind: 'not_installed',
-            stateStoreExists: false,
-            stateFingerprint: ABSENT_STAGE_FINGERPRINT,
-          } as const;
+      Effect.gen(function* () {
+        const stateStoreExists = stateStore.kind !== 'absent';
+        if (stateStoreExists) {
+          yield* assertUsableStateStore(stateStore);
         }
 
-        return (
-          stages.get(stage) ??
-          ({
-            kind: 'not_installed',
-            stateStoreExists: true,
-            stateFingerprint: ABSENT_STAGE_FINGERPRINT,
-          } as const)
-        );
+        const notInstalled: StageInspectionResult = {
+          kind: 'not_installed',
+          stateStoreExists,
+          stateFingerprint: ABSENT_STAGE_FINGERPRINT,
+        };
+        return stateStoreExists ? (stages.get(stage) ?? notInstalled) : notInstalled;
       }),
+    readStateStore: () => Effect.sync(() => stateStore),
     bootstrapStateStore: ({ target }) =>
       Effect.sync(() => {
         bootstrapCalls.push(target.accountId);
-        stateStoreExists = true;
+        stateStore = { kind: 'current' };
       }),
     planAndApply: (params) =>
       Effect.gen(function* () {

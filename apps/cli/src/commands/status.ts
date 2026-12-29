@@ -180,7 +180,7 @@ const printHumanStatus = Effect.fnUntraced(function* (
 
   if (inspected.kind === 'not_installed') {
     yield* console.writeOut(
-      `  State: not installed (Cloudflare state store ${inspected.stateStoreExists ? 'present' : 'not initialized'})`,
+      `  State: not installed (state store ${inspected.stateStoreExists ? 'present' : 'not initialized'})`,
     );
     return;
   }
@@ -237,7 +237,7 @@ const printHumanStatus = Effect.fnUntraced(function* (
 });
 
 /**
- * Executes `tarlane status` (strictly read-only; never creates or upgrades Alchemy's state store).
+ * Executes `tarlane status` (strictly read-only; never creates or updates the state store).
  */
 export const runStatus = Effect.fn('Cli.runStatus')(function* (
   options: StatusCommandOptions,

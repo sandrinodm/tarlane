@@ -3,7 +3,7 @@ import { ProfileStore, ProfileStoreLive } from 'alchemy/Auth/Profile';
 import * as Interaction from 'alchemy/Interaction';
 import { PlatformServices } from 'alchemy/Util/PlatformServices';
 import { ConfigProvider, Effect, Fiber, Layer } from 'effect';
-import { FetchHttpClient, HttpClient } from 'effect/http';
+import { FetchHttpClient } from 'effect/http';
 import { TestClock } from 'effect/testing';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,7 +31,6 @@ import {
   extractPlannedResourceEntries,
   findPersistedRecordMismatches,
 } from './engine-state.ts';
-import { liveStateStoreWorkerExists } from './engine.ts';
 import { HealthProber } from './prober.ts';
 
 const ACCOUNT_A = '0123456789abcdef0123456789abcdef';
@@ -133,7 +132,7 @@ function makeRecord(): DeploymentRecord {
   };
 }
 
-describe('live CloudflareOps and state store checks over stubbed Fetch', () => {
+describe('live CloudflareOps over stubbed Fetch', () => {
   it.effect(
     'checks Worker /settings bindings (DB, BUCKET, required bindings) and fails when a Worker has the wrong BUCKET',
     () =>
@@ -315,42 +314,6 @@ describe('live CloudflareOps and state store checks over stubbed Fetch', () => {
         );
         expect(splitErr.reason).toBe('backup_failed');
         expect(splitErr.message).toContain('split');
-      }),
-  );
-
-  it.effect(
-    'treats ONLY HTTP 404 as absent state store and fails closed on 500, 429, and 302 redirects',
-    () =>
-      Effect.gen(function* () {
-        const target = makeTarget(ACCOUNT_A);
-        for (const status of [500, 429, 302]) {
-          const layer = makeStubFetchLayer(
-            () =>
-              new Response('', {
-                status,
-                headers: status === 302 ? { location: 'https://evil.example' } : {},
-              }),
-          );
-          const err = yield* Effect.flip(
-            Effect.gen(function* () {
-              const client = yield* HttpClient.HttpClient;
-              return yield* liveStateStoreWorkerExists(client, target);
-            }).pipe(Effect.provide(layer)),
-          );
-          expect(err.reason).toBe('state_error');
-        }
-
-        const absent = yield* Effect.gen(function* () {
-          const client = yield* HttpClient.HttpClient;
-          return yield* liveStateStoreWorkerExists(client, target);
-        }).pipe(Effect.provide(makeStubFetchLayer(() => jsonResponse({ success: false }, 404))));
-        expect(absent).toBe(false);
-
-        const present = yield* Effect.gen(function* () {
-          const client = yield* HttpClient.HttpClient;
-          return yield* liveStateStoreWorkerExists(client, target);
-        }).pipe(Effect.provide(makeStubFetchLayer(() => jsonResponse({ success: true }, 200))));
-        expect(present).toBe(true);
       }),
   );
 });
