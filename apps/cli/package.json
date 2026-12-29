@@ -1,6 +1,6 @@
 {
   "name": "@tarlane/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Operator CLI for deploying, inspecting, configuring, upgrading, backing up, and rolling back Tarlane on Cloudflare.",
   "license": "MIT",
