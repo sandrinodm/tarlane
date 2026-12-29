@@ -19,7 +19,7 @@ catalog:
   'vite': npm:@voidzero-dev/vite-plus-core@8.4.5000
   'vitest': 5.1.2
   '@cloudflare/workers-types': 5.20261217.1
-  '@cloudflare/vitest-plugin': 1.13.0
+  '@cloudflare/vitest-plugin': 1.13.2
   '@vitest/coverage-istanbul': 5.1.2
 
 minimumReleaseAge: 10080
