@@ -10,9 +10,8 @@ import { CliOperatorError } from '../errors.ts';
 import { analyzeMigrationUpgrade, evaluateUpgradeEligibility } from '../policy/migrations.ts';
 import { DEFAULT_EFFECTIVE_SETTINGS } from '../schemas.ts';
 import { OperatorConsole } from '../services/console.ts';
-import { DeploymentEngine } from '../services/engine.ts';
 import { LocalFileStore } from '../services/local-files.ts';
-import { TARLANE_LOGICAL_IDS } from '../stack/stack.ts';
+import { TARLANE_LOGICAL_IDS, TARLANE_STATE_STORE } from '../stack/stack.ts';
 import {
   assertConsistentOptionalSecrets,
   collectDisabledSecrets,
@@ -20,7 +19,6 @@ import {
 } from './secret-edits.ts';
 import { assertPendingOnboardingPrivate } from './settings-review.ts';
 import {
-  confirmChange,
   formatCallbackLines,
   preflightExistingManagedStage,
   resolveConfigTargetOverrides,
@@ -184,7 +182,7 @@ export const preflightExistingDeploy = Effect.fnUntraced(function* (params: {
 
 /**
  * Emits an honest read-only preview for a fresh `--dry-run` when the target Cloudflare account does
- * not have an Alchemy state store yet, without mutating or bootstrapping anything.
+ * not have a state store yet, without mutating or bootstrapping anything.
  */
 export const printFreshBootstrapDryRunPreview = Effect.fnUntraced(function* (params: {
   readonly stage: string;
@@ -199,7 +197,7 @@ export const printFreshBootstrapDryRunPreview = Effect.fnUntraced(function* (par
     `Read-only dry-run preview for fresh stage "${params.stage}" (release ${params.releaseVersion}, account ${params.target.accountId}):`,
   );
   yield* console.writeOut(
-    `  State store: absent in account ${params.target.accountId} (bootstrap required on first real \`tarlane deploy\`; skipped in --dry-run).`,
+    `  State store "${TARLANE_STATE_STORE}": absent in account ${params.target.accountId} (bootstrap required on first real \`tarlane deploy\`; skipped in --dry-run).`,
   );
   yield* console.writeOut(
     '  Planned creates on first confirmed deploy: ' +
@@ -223,43 +221,6 @@ export const printFreshBootstrapDryRunPreview = Effect.fnUntraced(function* (par
   yield* console.writeOut(
     'Dry run complete: no state store bootstrap or Cloudflare writes occurred.',
   );
-});
-
-/**
- * Discloses and confirms initial Cloudflare state store bootstrap when absent.
- */
-export const ensureStateStoreBootstrapped = Effect.fnUntraced(function* (params: {
-  readonly target: ResolvedCloudflareTarget;
-  readonly stateStoreExists: boolean;
-  readonly dryRun: boolean;
-  readonly yes: boolean;
-  readonly interactive: boolean;
-}) {
-  if (params.stateStoreExists || params.dryRun) {
-    return undefined;
-  }
-
-  const console = yield* OperatorConsole;
-  const engine = yield* DeploymentEngine;
-  yield* console.writeOut(
-    `Cloudflare account ${params.target.accountId} does not have an Alchemy state store Worker yet. ` +
-      'Bootstrapping creates the account-level state store Worker used to track Tarlane deployments.',
-  );
-  const confirmed = yield* confirmChange({
-    yes: params.yes,
-    interactive: params.interactive,
-    message: `Bootstrap Alchemy Cloudflare state store in account ${params.target.accountId}?`,
-    initial: true,
-  });
-  if (!confirmed) {
-    return yield* new CliOperatorError({
-      reason: 'cancelled',
-      message: 'Deployment cancelled before bootstrapping the Cloudflare state store.',
-    });
-  }
-
-  yield* engine.bootstrapStateStore({ target: params.target });
-  return undefined;
 });
 
 /**

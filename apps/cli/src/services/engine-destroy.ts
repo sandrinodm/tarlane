@@ -20,6 +20,7 @@ import {
   extractPlannedResourceEntries,
   readStageStateFromStore,
 } from './engine-state.ts';
+import { tarlaneStateStore } from './state-store.ts';
 
 /**
  * Storage a stage owns according to its saved state, including older copies that an interrupted
@@ -327,9 +328,7 @@ export const livePlanAndDestroy = Effect.fn('DeploymentEngine.livePlanAndDestroy
       const cloudConfigLayer = makePinnedConfigLayer(providerEnv, alchemyDir);
       const stack = createTarlaneStack({
         providers: Cloudflare.providers().pipe(Layer.provide(cloudConfigLayer)),
-        state: Cloudflare.state({ accountId: target.accountId }).pipe(
-          Layer.provide(cloudConfigLayer),
-        ),
+        state: tarlaneStateStore(target.accountId).pipe(Layer.provide(cloudConfigLayer)),
         isolatedEnv: {},
       });
       const alchemistCtx = yield* Layer.build(makeIsolatedAlchemistLayer(providerEnv, alchemyDir));

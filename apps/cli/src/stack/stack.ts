@@ -31,6 +31,13 @@ export type { LoginProviderId } from './stack-metadata.ts';
 export const TARLANE_STACK_NAME = 'Tarlane';
 
 /**
+ * Worker that holds the deployment state of every Tarlane stage in an account. It is separate from
+ * Alchemy's default `alchemy-state-store`, because each Alchemy release only accepts its own store
+ * version and other projects in the account may use another release.
+ */
+export const TARLANE_STATE_STORE = 'tarlane-state-store';
+
+/**
  * Current schema version of the operator deployment record persisted in stack outputs.
  */
 export const TARLANE_DEPLOYMENT_RECORD_SCHEMA_VERSION = 1 as const;
@@ -393,7 +400,7 @@ const requireLocalDevelopment = Effect.gen(function* () {
 export function createTarlaneStack(options: CreateTarlaneStackOptions = {}) {
   const target: TarlaneStackTarget = options.target ?? DEFAULT_SOURCE_TARGET;
   const providers = options.providers ?? Cloudflare.providers();
-  const state = options.state ?? Cloudflare.state();
+  const state = options.state ?? Cloudflare.state({ workerName: TARLANE_STATE_STORE });
   const resolved = resolveTargetPaths(target);
   const stackProps =
     options.isolatedEnv !== undefined

@@ -229,6 +229,7 @@ function makeHarness(options?: {
   readonly release?: LoadedRelease;
   readonly initialStages?: Readonly<Record<string, StageInspectionResult>>;
   readonly stateStoreExists?: boolean;
+  readonly stateStore?: Parameters<typeof DeploymentEngine.makeTest>[0]['stateStore'];
   readonly consoleOptions?: TestConsoleOptions;
   readonly configFiles?: Readonly<Record<string, ConfigFileInput>>;
   readonly backupRecords?: Readonly<Record<string, BackupRecord>>;
@@ -245,6 +246,7 @@ function makeHarness(options?: {
   const engineCtrl = DeploymentEngine.makeTest({
     initialStages: options?.initialStages,
     stateStoreExists: options?.stateStoreExists,
+    stateStore: options?.stateStore,
     planOverride: options?.planOverride,
     applyError: options?.applyError,
   });
@@ -1885,6 +1887,75 @@ describe('confirmations without a prompt', () => {
       );
       expect(error.guidance).toContain('--yes');
       expect(harness.engineCtrl.bootstrapCalls).toEqual([]);
+    }),
+  );
+});
+
+describe('outdated and newer state stores', () => {
+  const outdated = { kind: 'outdated', version: 8 } as const;
+  const configFiles = { 'new.json': { adminEmail: 'admin@example.com' } };
+  const deployOptions = { configFile: 'new.json', nonInteractive: true, env: OPERATOR_ENV };
+
+  it.effect('updates an outdated store once approved, then deploys', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({ stateStore: outdated, configFiles });
+      const result = yield* runDeploy({ ...deployOptions, yes: true }).pipe(
+        Effect.provide(harness.layer),
+      );
+      expect(result.applied).toBe(true);
+      expect(harness.engineCtrl.bootstrapCalls).toEqual([ACCOUNT_A]);
+      expect(harness.consoleCtrl.stdout.join('\n')).toContain('has version 8');
+    }),
+  );
+
+  it.effect('does not update the store without approval or in a dry run', () =>
+    Effect.gen(function* () {
+      const unapproved = makeHarness({ stateStore: outdated, configFiles });
+      const confirmation = yield* Effect.flip(
+        runDeploy(deployOptions).pipe(Effect.provide(unapproved.layer)),
+      );
+      expect(confirmation.guidance).toContain('--yes');
+      expect(unapproved.engineCtrl.bootstrapCalls).toEqual([]);
+
+      const dryRun = makeHarness({ stateStore: outdated, configFiles });
+      const error = yield* Effect.flip(
+        runDeploy({ ...deployOptions, yes: true, dryRun: true }).pipe(Effect.provide(dryRun.layer)),
+      );
+      expect(error.guidance).toContain('without --dry-run');
+      expect(dryRun.engineCtrl.bootstrapCalls).toEqual([]);
+    }),
+  );
+
+  it.effect('updates the store on upgrade, but never on status', () =>
+    Effect.gen(function* () {
+      const record = makeInstalledRecord({ releaseVersion: '0.1.0' });
+      const initialStages = {
+        prod: { kind: 'installed', stateStoreExists: true, record, stateFingerprint: 'fp-1' },
+      } as const;
+      const upgrade = makeHarness({ stateStore: outdated, initialStages });
+      // The health check after the upgrade is not part of this test.
+      yield* runUpgrade({ stage: 'prod', nonInteractive: true, yes: true, env: OPERATOR_ENV }).pipe(
+        Effect.exit,
+        Effect.provide(upgrade.layer),
+      );
+      expect(upgrade.engineCtrl.bootstrapCalls).toEqual([ACCOUNT_A]);
+      expect(upgrade.engineCtrl.appliedRuns).toHaveLength(1);
+
+      const status = makeHarness({ stateStore: outdated, initialStages });
+      yield* Effect.flip(runStatus({ stage: 'prod' }).pipe(Effect.provide(status.layer)));
+      expect(status.engineCtrl.bootstrapCalls).toEqual([]);
+    }),
+  );
+
+  it.effect('never touches a newer store', () =>
+    Effect.gen(function* () {
+      const harness = makeHarness({ stateStore: { kind: 'newer', version: 10 }, configFiles });
+      const error = yield* Effect.flip(
+        runDeploy({ ...deployOptions, yes: true }).pipe(Effect.provide(harness.layer)),
+      );
+      expect(error.message).toContain('newer');
+      expect(harness.engineCtrl.bootstrapCalls).toEqual([]);
+      expect(harness.engineCtrl.appliedRuns).toEqual([]);
     }),
   );
 });

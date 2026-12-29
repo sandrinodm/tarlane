@@ -46,7 +46,7 @@ npx @tarlane/cli@latest deploy --non-interactive --config tarlane.prod.json --dr
 npx @tarlane/cli@latest deploy --non-interactive --config tarlane.prod.json --yes
 ```
 
-`--yes` approves the plan and, on a new account, the creation of Alchemy's state store. Without it,
+`--yes` approves the plan and, on a new account, the creation of the state store (`tarlane-state-store`). Without it,
 `--non-interactive` stops before changing anything. `--yes` never overrides a safety check. Run one deployment per stage at a time, because the state store has no lock.
 
 ## Configuration file

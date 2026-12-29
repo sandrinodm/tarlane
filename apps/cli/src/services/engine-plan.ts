@@ -1,83 +1,15 @@
 import type { StackPlan } from 'alchemy/Alchemist';
-import type { HttpClient } from 'effect/http';
 
-import { Effect, Predicate } from 'effect';
-import { FetchHttpClient, HttpClientRequest } from 'effect/http';
+import { Predicate } from 'effect';
 
 import type {
   EvaluatedPlan,
   PlannedResourceAction,
   PlannedResourceEntry,
 } from '../policy/plan-safety.ts';
-import type { ResolvedCloudflareTarget } from './auth.ts';
 
-import { CliOperatorError, safeErrorMessage } from '../errors.ts';
 import { CRITICAL_DATA_BINDINGS } from '../policy/plan-safety.ts';
 import { compareAscii, sha256Hex } from './release-verify.ts';
-
-/**
- * Default Cloudflare Worker name Alchemy uses for its account state store.
- */
-const DEFAULT_STATE_STORE_SCRIPT = 'alchemy-state-store';
-
-/**
- * Cloudflare API v4 base URL.
- */
-const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
-
-/**
- * Checks whether the account's Alchemy state-store Worker exists without creating or upgrading it.
- * Only HTTP 404 means absent; redirects, auth denials, rate limits, and 5xx responses fail closed.
- */
-export const liveStateStoreWorkerExists = Effect.fnUntraced(function* (
-  client: HttpClient.HttpClient,
-  target: ResolvedCloudflareTarget,
-): Effect.fn.Return<boolean, CliOperatorError> {
-  const headers = yield* target.getAuthHeaders;
-  let request = HttpClientRequest.get(
-    `${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(target.accountId)}/workers/scripts/${DEFAULT_STATE_STORE_SCRIPT}/settings`,
-  );
-  for (const [key, value] of Object.entries(headers)) {
-    request = HttpClientRequest.setHeader(request, key, value);
-  }
-
-  const response = yield* client.execute(request).pipe(
-    Effect.provideService(FetchHttpClient.RequestInit, { redirect: 'manual' }),
-    Effect.mapError(
-      (error) =>
-        new CliOperatorError({
-          reason: 'state_error',
-          message: `Could not check Cloudflare state store presence: ${safeErrorMessage(error, 'network error')}.`,
-        }),
-    ),
-  );
-  if (response.status >= 300 && response.status < 400) {
-    return yield* new CliOperatorError({
-      reason: 'state_error',
-      message: `Cloudflare API returned unexpected redirect (${response.status}) while checking state store.`,
-    });
-  }
-
-  if (response.status === 401 || response.status === 403) {
-    return yield* new CliOperatorError({
-      reason: 'auth_failed',
-      message: `Cloudflare API denied access (HTTP ${response.status}) while checking state store.`,
-    });
-  }
-
-  if (response.status === 404) {
-    return false;
-  }
-
-  if (response.status >= 200 && response.status < 300) {
-    return true;
-  }
-
-  return yield* new CliOperatorError({
-    reason: 'state_error',
-    message: `Cloudflare API returned HTTP ${response.status} while checking state store presence.`,
-  });
-});
 
 /**
  * Minimal structural view of a native Alchemy plan binding entry.

@@ -28,6 +28,7 @@ import {
   validateStageName,
 } from './shared.ts';
 import { incompleteStageGuidance } from './stage-guidance.ts';
+import { inspectStageForChange } from './state-store-setup.ts';
 
 /**
  * Options for the `tarlane upgrade` command.
@@ -346,7 +347,7 @@ export const runUpgrade = Effect.fn('Cli.runUpgrade')(function* (
     profile: options.profile,
     interactive,
   });
-  const inspected = yield* engine.inspectStage({ target, stage });
+  const inspected = yield* inspectStageForChange({ ...options, target, stage, interactive });
   const { existingRecord, stateFingerprint, migrationEvidence } = yield* assertUpgradeableStage(
     stage,
     target.accountId,
