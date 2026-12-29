@@ -53,6 +53,19 @@ function basic(credentials: string | Uint8Array): string {
   return `Basic ${btoa(String.fromCharCode(...bytes))}`;
 }
 
+describe('hostile Authorization headers', () => {
+  it.each([
+    ['Bearer', extractBearerToken],
+    ['Basic', extractBasicCredentials],
+  ])('reads a long run of spaces after %s in linear time', (scheme, extract) => {
+    // A line separator makes the match fail after the spaces. Backtracking over them took seconds.
+    const header = `${scheme}${' '.repeat(100_000)}x\u2028y`;
+    const start = performance.now();
+    expect(extract(header)).toBeNull();
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
 describe('extractBasicCredentials', () => {
   it('reads the username and password, matching the scheme case-insensitively', () => {
     const expected = { username: 'ci-user', password: 'dck_secret' };

@@ -100,8 +100,8 @@ const SETTING_DIFF_KEYS: ReadonlyArray<keyof EffectiveSettings> = [
 export function providerCallbackUrls(webOriginOrHost: string): ProviderCallbacks {
   const origin =
     webOriginOrHost.startsWith('https://') || webOriginOrHost.startsWith('http://')
-      ? webOriginOrHost.replace(/\/+$/u, '')
-      : `https://${webOriginOrHost.replace(/\/+$/u, '')}`;
+      ? webOriginOrHost.replace(/(?<!\/)\/+$/u, '')
+      : `https://${webOriginOrHost.replace(/(?<!\/)\/+$/u, '')}`;
   return {
     okta: `${origin}/api/auth/okta/callback`,
     auth0: `${origin}/api/auth/auth0/callback`,
